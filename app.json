@@ -4,12 +4,30 @@
     "slug": "ZuumApp",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/images/icon.png",
+    "icon": "./assets/images/Main_Logo.png",
     "scheme": "zuumapp",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "config": {
+        "googleMapsApiKey": "AIzaSyCBQe73tO7YcB7y946XYTImruu9WyHQaM4"
+      },
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "This app uses your location to show your position on the map and find nearby bus stops.",
+        "NSLocationAlwaysAndWhenInUseUsageDescription": "This app uses your location to provide better ride services and navigation.",
+        "NSLocationAlwaysUsageDescription": "This app uses your location to provide real-time ride services and navigation.",
+        "NSCameraUsageDescription": "This app requires camera access for profile pictures and document verification.",
+        "NSPhotoLibraryUsageDescription": "This app requires photo library access for profile pictures and document uploads.",
+        "CFBundleURLTypes": [
+          {
+            "CFBundleURLSchemes": [
+              "zuumapp"
+            ]
+          }
+        ]
+      },
+      "bundleIdentifier": "com.zuumapp.mobile"
     },
     "android": {
       "adaptiveIcon": {
@@ -19,7 +37,38 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "edgeToEdgeEnabled": true,
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "config": {
+        "googleMaps": {
+          "apiKey": "AIzaSyCBQe73tO7YcB7y946XYTImruu9WyHQaM4"
+        }
+      },
+      "permissions": [
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION",
+        "ACCESS_BACKGROUND_LOCATION",
+        "FOREGROUND_SERVICE",
+        "CAMERA",
+        "READ_EXTERNAL_STORAGE",
+        "WRITE_EXTERNAL_STORAGE"
+      ],
+      "package": "com.zuumapp.mobile",
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "data": [
+            {
+              "scheme": "zuumapp",
+              "host": "auth",
+              "pathPrefix": "/callback"
+            }
+          ],
+          "category": [
+            "BROWSABLE",
+            "DEFAULT"
+          ]
+        }
+      ]
     },
     "web": {
       "output": "static",
@@ -30,7 +79,7 @@
       [
         "expo-splash-screen",
         {
-          "image": "./assets/images/splash-icon.png",
+          "image": "./assets/images/Main_Logo.png",
           "imageWidth": 200,
           "resizeMode": "contain",
           "backgroundColor": "#ffffff",
@@ -38,11 +87,46 @@
             "backgroundColor": "#000000"
           }
         }
-      ]
+      ],
+      "expo-secure-store",
+      [
+        "expo-location",
+        {
+          "locationAlwaysAndWhenInUsePermission": "Allow ZuumApp to use your location for ride services and navigation.",
+          "isIosBackgroundLocationEnabled": true,
+          "isAndroidBackgroundLocationEnabled": true
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow ZuumApp to access your camera for profile pictures and document verification.",
+          "microphonePermission": "Allow ZuumApp to access your microphone for video recordings.",
+          "recordAudioAndroid": true
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow ZuumApp to access your photos for profile pictures and document uploads."
+        }
+      ],
+      "expo-web-browser"
     ],
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
+    },
+    "extra": {
+      "eas": {
+        "projectId": "your-eas-project-id-here"
+      }
+    },
+    "runtimeVersion": {
+      "policy": "sdkVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/your-project-id-here"
     }
   }
 }
