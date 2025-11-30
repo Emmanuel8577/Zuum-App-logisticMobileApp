@@ -51,23 +51,22 @@ export interface AppUser {
 export interface Booking {
   id: string;
   user_id: string;
-  place_id: string;
-  place_name: string;
-  place_address: string;
-  place_image?: string;
-  check_in_date: string;
-  check_out_date: string;
-  total_price: number;
-  guests: number;
+  pickup_address: string;
+  pickup_latitude: number;
+  pickup_longitude: number;
+  dropoff_address: string;
+  dropoff_latitude: number;
+  dropoff_longitude: number;
+  estimated_price: number;
+  final_price?: number;
+  vehicle_type: string;
+  distance: string;
+  duration: string;
   status: string;
+  payment_status?: string;
+  payment_method?: string;
   created_at: string;
   updated_at: string;
-  // Add any additional fields you have in your existing table
-  // For example:
-  // check_in_time?: string;
-  // check_out_time?: string;
-  // room_type?: string;
-  // booking_reference?: string;
 }
 
 export interface AuthResponse {
@@ -78,6 +77,7 @@ export interface AuthResponse {
 export interface AuthContextType {
   user: AppUser | null;
   authUser: SupabaseAuthUser | null;
+  session: Session | null;
   loading: boolean;
   signIn: (email: string, password: string) => Promise<AuthResponse>;
   signUp: (
@@ -99,7 +99,7 @@ export interface AuthContextType {
 
   // Add these booking methods:
   createBooking: (
-    bookingData: Omit<Booking, "id" | "user_id" | "created_at" | "updated_at">
+    bookingData: any
   ) => Promise<{ error: any; data?: Booking }>;
   getUserBookings: () => Promise<{ error: any; data?: Booking[] }>;
 }
@@ -395,6 +395,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
       return { error: { message: error.message } };
     }
   };
+
   const getCards = async (): Promise<{ error: any; data?: Card[] }> => {
     try {
       if (!user) {
@@ -461,57 +462,57 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   };
 
   const getUserBookings = async (): Promise<{ error: any; data?: Booking[] }> => {
-  try {
-    if (!user) {
-      return { error: { message: "No user logged in" } };
+    try {
+      if (!user) {
+        return { error: { message: "No user logged in" } };
+      }
+
+      const { data, error } = await supabase
+        .from('bookings')
+        .select('*')
+        .eq('user_id', user.id)
+        .order('created_at', { ascending: false });
+
+      if (error) {
+        console.error('Error fetching bookings:', error);
+        return { error };
+      }
+
+      return { error: null, data: data as Booking[] };
+    } catch (error: any) {
+      console.error('Error in getUserBookings:', error);
+      return { error: { message: error.message } };
     }
+  };
 
-    const { data, error } = await supabase
-      .from('bookings')
-      .select('*')
-      .eq('user_id', user.id)
-      .order('created_at', { ascending: false });
+  const createBooking = async (bookingData: any): Promise<{ error: any; data?: Booking }> => {
+    try {
+      if (!user) {
+        return { error: { message: "No user logged in" } };
+      }
 
-    if (error) {
-      console.error('Error fetching bookings:', error);
-      return { error };
+      const { data, error } = await supabase
+        .from('bookings')
+        .insert([
+          {
+            ...bookingData,
+            user_id: user.id,
+          }
+        ])
+        .select()
+        .single();
+
+      if (error) {
+        console.error('Error creating booking:', error);
+        return { error };
+      }
+
+      return { error: null, data: data as Booking };
+    } catch (error: any) {
+      console.error('Error in createBooking:', error);
+      return { error: { message: error.message } };
     }
-
-    return { error: null, data: data as Booking[] };
-  } catch (error: any) {
-    console.error('Error in getUserBookings:', error);
-    return { error: { message: error.message } };
-  }
-};
-
-const createBooking = async (bookingData: Omit<Booking, 'id' | 'user_id' | 'created_at' | 'updated_at'>): Promise<{ error: any; data?: Booking }> => {
-  try {
-    if (!user) {
-      return { error: { message: "No user logged in" } };
-    }
-
-    const { data, error } = await supabase
-      .from('bookings')
-      .insert([
-        {
-          ...bookingData,
-          user_id: user.id,
-        }
-      ])
-      .select()
-      .single();
-
-    if (error) {
-      console.error('Error creating booking:', error);
-      return { error };
-    }
-
-    return { error: null, data: data as Booking };
-  } catch (error: any) {
-    console.error('Error in createBooking:', error);
-    return { error: { message: error.message } };
-  }
-};
+  };
 
   const signIn = async (
     email: string,
@@ -692,6 +693,7 @@ const createBooking = async (bookingData: Omit<Booking, 'id' | 'user_id' | 'crea
   const value: AuthContextType = {
     user,
     authUser,
+    session, 
     loading: loading || googleLoading,
     signIn,
     signUp,
@@ -708,6 +710,7 @@ const createBooking = async (bookingData: Omit<Booking, 'id' | 'user_id' | 'crea
     createBooking,
     getUserBookings,
   };
+  
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 };
 

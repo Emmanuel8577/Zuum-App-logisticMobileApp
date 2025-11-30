@@ -1,4 +1,4 @@
-import { FontAwesome5, Ionicons, MaterialIcons } from "@expo/vector-icons";
+import { FontAwesome5, Ionicons } from "@expo/vector-icons";
 import { NavigationProp, RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import * as Location from 'expo-location';
 import { router } from 'expo-router';
@@ -114,7 +114,6 @@ const HomeScreen: React.FC = () => {
   const navigation = useNavigation<HomeNavigationProp>();
   const route = useRoute<HomeScreenRouteProp>();
   const { user } = useAuth();
-  const [selectedLocation, setSelectedLocation] = useState<"pickup" | "dropoff">("pickup");
   const [currentLocation, setCurrentLocation] = useState<Coordinate>({
     latitude: 11.8469,
     longitude: 13.1571,
@@ -140,8 +139,8 @@ const HomeScreen: React.FC = () => {
   const [mapType, setMapType] = useState<'standard' | 'satellite' | 'hybrid'>('standard');
 
   const translateY = useRef(new Animated.Value(0)).current;
-  const minPanelHeight = 200;
-  const maxPanelHeight = height * 0.7;
+  const minPanelHeight = 120;
+  const maxPanelHeight = height * 0.5;
 
   // Enhanced Maiduguri coordinates with better zoom level
   const MAIDUGURI_COORDS: MapRegion = {
@@ -418,11 +417,10 @@ const HomeScreen: React.FC = () => {
           scrollEnabled={true}
           pitchEnabled={true}
           rotateEnabled={true}
-          mapType={mapType} // Use state for map type
+          mapType={mapType}
           loadingEnabled={true}
           loadingIndicatorColor="#666666"
           loadingBackgroundColor="#f8f8f8"
-          // REMOVED customMapStyle to show default road networks
         >
           {/* User Location is automatically shown by showsUserLocation */}
 
@@ -531,14 +529,6 @@ const HomeScreen: React.FC = () => {
           </TouchableOpacity>
         )}
 
-        {/* Location Status Indicator */}
-        <View style={styles.locationStatusContainer}>
-          <View style={[styles.statusDot, { backgroundColor: isLocationLoaded ? '#4CAF50' : '#FF9800' }]} />
-          <Text style={styles.locationStatusText}>
-            {isLocationLoaded ? 'Location found' : 'Getting location...'}
-          </Text>
-        </View>
-
         {/* Bottom Panel */}
         <PanGestureHandler
           onGestureEvent={onGestureEvent}
@@ -560,132 +550,75 @@ const HomeScreen: React.FC = () => {
             <ScrollView
               showsVerticalScrollIndicator={false}
               style={styles.expandableContent}
+              contentContainerStyle={styles.expandableContentContainer}
             >
-              <View style={{ flexDirection: "column" }}>
-                {/* Pickup Section */}
-                <View>
-                  <Text style={styles.sectionTitle}>PICKUP</Text>
-                  <TouchableOpacity
-                    style={[
-                      styles.locationItem,
-                      selectedLocation === "pickup" && styles.selectedLocation,
-                    ]}
-                    onPress={() => {
-                      setSelectedLocation("pickup");
-                      if (mapRef.current) {
-                        mapRef.current.animateToRegion(
-                          {
-                            ...currentLocation,
-                            latitudeDelta: 0.005,
-                            longitudeDelta: 0.005,
-                          },
-                          1000
-                        );
-                      }
-                    }}
+              {/* Search Box in Panel */}
+              <View style={styles.panelContent}>
+                {!dropOffLocation ? (
+                  <TouchableOpacity 
+                    style={styles.panelSearchBox}
+                    onPress={handleSelectDropOffLocation}
+                    activeOpacity={0.8}
                   >
-                    <View style={styles.greenDot} />
-                    <View style={styles.locationTextContainer}>
-                      <Text style={styles.locationTitle}>My current location</Text>
-                      <Text style={styles.locationSubtitle}>{currentAddress}</Text>
-                      {nearestBusStop && (
-                        <Text style={styles.nearestStopText}>
-                          Nearest bus stop: {nearestBusStop.distance.toFixed(2)} km
+                    <View style={styles.panelSearchIcon}>
+                      <Ionicons name="search" size={22} color="#2196F3" />
+                    </View>
+                    <View style={styles.panelSearchText}>
+                      <Text style={styles.panelSearchPlaceholder}>Where are you going?</Text>
+                      <Text style={styles.panelSearchSubtitle}>Tap to select destination</Text>
+                    </View>
+                    <TouchableOpacity 
+                      style={styles.microphoneButton}
+                      onPress={() => {
+                        // Handle microphone press for voice input
+                        Alert.alert('Voice Input', 'Voice input feature coming soon!');
+                      }}
+                    >
+                      <Ionicons name="mic-outline" size={20} color="#666" />
+                    </TouchableOpacity>
+                  </TouchableOpacity>
+                ) : (
+                  <View style={styles.selectedLocationInfo}>
+                    <View style={styles.locationHeader}>
+                      <Text style={styles.locationHeaderTitle}>Selected Destination</Text>
+                      <TouchableOpacity 
+                        style={styles.changeLocationButton}
+                        onPress={handleSelectDropOffLocation}
+                      >
+                        <Text style={styles.changeLocationText}>Change</Text>
+                      </TouchableOpacity>
+                    </View>
+                    
+                    <View style={styles.locationInfo}>
+                      <View style={styles.locationIconContainer}>
+                        <Ionicons name="location" size={20} color="#2196F3" />
+                      </View>
+                      <View style={styles.locationDetails}>
+                        <Text style={styles.selectedLocationAddress} numberOfLines={2}>
+                          {dropOffLocation.address}
                         </Text>
-                      )}
-                      {!isLocationLoaded && (
-                        <Text style={styles.loadingText}>Getting your location...</Text>
-                      )}
+                        {tripInfo && (
+                          <View style={styles.tripInfoContainer}>
+                            <View style={styles.tripInfoItem}>
+                              <Ionicons name="time-outline" size={14} color="#666" />
+                              <Text style={styles.tripInfoText}>{tripInfo.duration}</Text>
+                            </View>
+                            <View style={styles.tripInfoItem}>
+                              <Ionicons name="speedometer-outline" size={14} color="#666" />
+                              <Text style={styles.tripInfoText}>{tripInfo.distance}</Text>
+                            </View>
+                          </View>
+                        )}
+                      </View>
                     </View>
-                  </TouchableOpacity>
-                </View>
 
-                {/* Vertical line indicator */}
-                <View style={{ paddingLeft: 30, paddingBottom: 10 }}>
-                  <View style={{ flexDirection: "column", gap: 4 }}>
-                    {[...Array(4)].map((_, i) => (
-                      <View
-                        key={i}
-                        style={{ width: 2, backgroundColor: "#C8C7CC", height: 8 }}
-                      />
-                    ))}
-                  </View>
-                </View>
-
-                {/* Drop-off Section */}
-                <View style={{ paddingBottom: 30 }}>
-                  <Text style={styles.sectionTitle}>DROP-OFF</Text>
-                  <TouchableOpacity
-                    style={[
-                      styles.locationItem,
-                      selectedLocation === "dropoff" && styles.selectedLocation,
-                    ]}
-                    onPress={() => {
-                      setSelectedLocation("dropoff");
-                      if (dropOffLocation) {
-                        if (mapRef.current) {
-                          mapRef.current.animateToRegion(
-                            {
-                              ...dropOffLocation.coordinate,
-                              latitudeDelta: 0.005,
-                              longitudeDelta: 0.005,
-                            },
-                            1000
-                          );
-                        }
-                      } else {
-                        handleSelectDropOffLocation();
-                      }
-                    }}
-                  >
-                    <MaterialIcons name="location-pin" size={24} color="red" />
-                    <View style={styles.locationTextContainer}>
-                      {dropOffLocation ? (
-                        <>
-                          <Text style={styles.locationTitle} numberOfLines={1}>
-                            {dropOffLocation.address.split(',')[0]}
-                          </Text>
-                          <Text style={styles.locationSubtitle} numberOfLines={1}>
-                            Drop-off location
-                          </Text>
-                          {tripInfo && (
-                            <Text style={styles.tripInfoText} numberOfLines={1}>
-                              {tripInfo.distance} • {tripInfo.duration}
-                            </Text>
-                          )}
-                          {isLoadingRoute && (
-                            <Text style={styles.loadingText}>Calculating route...</Text>
-                          )}
-                        </>
-                      ) : (
-                        <>
-                          <Text style={styles.locationTitle}>Select drop-off</Text>
-                          <Text style={styles.locationSubtitle}>Tap to choose location</Text>
-                          {nearestBusStop && (
-                            <TouchableOpacity 
-                              style={styles.suggestedLocation}
-                              onPress={selectNearestBusStop}
-                            >
-                              <Ionicons name="bus" size={16} color="#2196F3" />
-                              <Text style={styles.suggestedLocationText}>
-                                Use nearest bus stop ({nearestBusStop.distance.toFixed(2)} km)
-                              </Text>
-                            </TouchableOpacity>
-                          )}
-                        </>
-                      )}
-                    </View>
-                  </TouchableOpacity>
-                </View>
-
-                {/* Request Ride Button */}
-                {dropOffLocation && (
-                  <View style={styles.requestContainer}>
+                    {/* Request Ride Button */}
                     <TouchableOpacity
                       style={styles.requestButton}
                       onPress={handleRequestRide}
                     >
                       <Text style={styles.requestButtonText}>Request Ride</Text>
+                      <Ionicons name="car-sport" size={20} color="white" />
                     </TouchableOpacity>
                   </View>
                 )}
@@ -756,7 +689,7 @@ const styles = StyleSheet.create({
   },
   locationButton: {
     position: "absolute",
-    top: 170,
+    top: 120,
     right: 20,
     width: 50,
     height: 50,
@@ -775,7 +708,7 @@ const styles = StyleSheet.create({
   },
   mapTypeButton: {
     position: "absolute",
-    top: 230,
+    top: 180,
     right: 20,
     backgroundColor: "white",
     flexDirection: "row",
@@ -798,7 +731,7 @@ const styles = StyleSheet.create({
   },
   busStopButton: {
     position: "absolute",
-    top: 290,
+    top: 240,
     right: 20,
     backgroundColor: "#FF9800",
     flexDirection: "row",
@@ -819,145 +752,158 @@ const styles = StyleSheet.create({
     fontWeight: "600",
     marginLeft: 5,
   },
-  locationStatusContainer: {
-    position: "absolute",
-    top: 120,
-    left: 20,
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: "rgba(255, 255, 255, 0.9)",
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 20,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.2,
-    shadowRadius: 4,
-    elevation: 5,
-    zIndex: 1000,
-  },
-  statusDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    marginRight: 6,
-  },
-  locationStatusText: {
-    fontSize: 12,
-    color: "#333",
-    fontWeight: "500",
-  },
   bottomPanel: {
     position: "absolute",
     bottom: 0,
     left: 0,
     right: 0,
     backgroundColor: "white",
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
     shadowColor: "#000",
-    shadowOffset: { width: 0, height: -3 },
-    shadowOpacity: 0.15,
-    shadowRadius: 6,
-    elevation: 10,
+    shadowOffset: { width: 0, height: -4 },
+    shadowOpacity: 0.2,
+    shadowRadius: 8,
+    elevation: 12,
     borderTopWidth: 1,
     borderTopColor: "#f0f0f0",
   },
   handle: {
-    width: 50,
-    height: 5,
-    backgroundColor: "#C0C0C0",
-    borderRadius: 3,
+    width: 40,
+    height: 4,
+    backgroundColor: "#E0E0E0",
+    borderRadius: 2,
     alignSelf: "center",
   },
   handleContainer: {
     width: "100%",
     alignItems: "center",
-    paddingVertical: 10,
+    paddingVertical: 12,
     paddingHorizontal: 20,
   },
   expandableContent: {
     flex: 1,
   },
-  sectionTitle: {
-    fontSize: 13,
-    color: "#666",
-    fontWeight: "600",
-    letterSpacing: 1.2,
-    paddingLeft: 25,
-    marginBottom: 12,
-    textTransform: "uppercase",
+  expandableContentContainer: {
+    paddingBottom: 20,
   },
-  locationItem: {
+  panelContent: {
+    paddingHorizontal: 24,
+  },
+  panelSearchBox: {
+    backgroundColor: "#F8F9FA",
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: 20,
-    paddingVertical: 18,
-    borderRadius: 8,
-    marginVertical: 4,
-    marginHorizontal: 10,
-    backgroundColor: "white",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
-    shadowRadius: 2,
-    elevation: 1,
+    paddingHorizontal: 16,
+    paddingVertical: 16,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: "#E9ECEF",
   },
-  selectedLocation: {
+  panelSearchIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     backgroundColor: "#E3F2FD",
-    borderWidth: 2,
-    borderColor: "#2196F3",
+    justifyContent: "center",
+    alignItems: "center",
+    marginRight: 12,
   },
-  greenDot: {
-    width: 12,
-    height: 12,
-    borderRadius: 6,
-    backgroundColor: "#4CAF50",
-    marginRight: 15,
-  },
-  locationTextContainer: {
+  panelSearchText: {
     flex: 1,
   },
-  locationTitle: {
+  panelSearchPlaceholder: {
     fontSize: 16,
     color: "#333",
-    fontWeight: "400",
+    fontWeight: "600",
+    marginBottom: 2,
   },
-  locationSubtitle: {
+  panelSearchSubtitle: {
     fontSize: 14,
     color: "#666",
-    fontWeight: "300",
+    fontWeight: "400",
   },
-  nearestStopText: {
-    fontSize: 12,
-    color: "#FF9800",
+  microphoneButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: "#F5F5F5",
+    justifyContent: "center",
+    alignItems: "center",
+    marginLeft: 8,
+  },
+  selectedLocationInfo: {
+    marginTop: 8,
+  },
+  locationHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 16,
+  },
+  locationHeaderTitle: {
+    fontSize: 16,
+    fontWeight: "700",
+    color: "#333",
+  },
+  changeLocationButton: {
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    backgroundColor: "#F5F5F5",
+    borderRadius: 8,
+  },
+  changeLocationText: {
+    fontSize: 14,
+    color: "#2196F3",
+    fontWeight: "600",
+  },
+  locationInfo: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    marginBottom: 20,
+  },
+  locationIconContainer: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: "#E3F2FD",
+    justifyContent: "center",
+    alignItems: "center",
+    marginRight: 12,
+  },
+  locationDetails: {
+    flex: 1,
+  },
+  selectedLocationAddress: {
+    fontSize: 15,
+    color: "#333",
+    lineHeight: 20,
+    marginBottom: 8,
     fontWeight: "500",
-    marginTop: 2,
   },
-  suggestedLocation: {
+  tripInfoContainer: {
     flexDirection: "row",
     alignItems: "center",
-    marginTop: 8,
-    padding: 8,
-    backgroundColor: "#E3F2FD",
-    borderRadius: 6,
+    gap: 16,
   },
-  suggestedLocationText: {
-    fontSize: 12,
-    color: "#2196F3",
+  tripInfoItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  tripInfoText: {
+    fontSize: 13,
+    color: "#666",
     fontWeight: "500",
-    marginLeft: 5,
-  },
-  requestContainer: {
-    paddingHorizontal: 20,
-    paddingTop: 20,
-    paddingBottom: 10,
   },
   requestButton: {
     backgroundColor: "#2196F3",
-    paddingVertical: 15,
-    borderRadius: 10,
+    paddingVertical: 16,
+    borderRadius: 12,
     alignItems: "center",
+    flexDirection: "row",
+    justifyContent: "center",
+    gap: 8,
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.1,
@@ -968,18 +914,6 @@ const styles = StyleSheet.create({
     color: "white",
     fontSize: 16,
     fontWeight: "600",
-  },
-  tripInfoText: {
-    fontSize: 12,
-    color: "#2196F3",
-    fontWeight: "500",
-    marginTop: 2,
-  },
-  loadingText: {
-    fontSize: 12,
-    color: "#999",
-    fontStyle: "italic",
-    marginTop: 2,
   },
 });
 

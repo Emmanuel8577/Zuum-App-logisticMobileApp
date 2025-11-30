@@ -100,6 +100,7 @@ export class DatabaseService {
           license_plate: driverData.license_plate,
           vehicle_type: driverData.vehicle_type || 'standard',
           is_online: false,
+          is_available: false,
           rating: 5.0,
         }])
         .select()
@@ -113,12 +114,15 @@ export class DatabaseService {
       if (data) {
         return {
           id: data.id,
-          name: `Driver ${data.id.slice(-4)}`,
+          name: data.full_name || `Driver ${data.id.slice(-4)}`,
           rating: data.rating,
           vehicle_type: data.vehicle_type,
           license_plate: data.license_plate,
           is_online: data.is_online,
-          current_location: data.current_location,
+          current_location: data.current_latitude && data.current_longitude ? {
+            latitude: data.current_latitude,
+            longitude: data.current_longitude
+          } : undefined,
         };
       }
 
@@ -142,13 +146,19 @@ export class DatabaseService {
 
       return data ? {
         id: data.id,
-        name: `Driver ${data.id.slice(-4)}`,
+        name: data.full_name || `Driver ${data.id.slice(-4)}`,
         rating: data.rating,
-        location: data.current_location,
+        location: data.current_latitude && data.current_longitude ? {
+          latitude: data.current_latitude,
+          longitude: data.current_longitude
+        } : undefined,
         vehicle_type: data.vehicle_type,
         license_plate: data.license_plate,
         is_online: data.is_online,
-        current_location: data.current_location,
+        current_location: data.current_latitude && data.current_longitude ? {
+          latitude: data.current_latitude,
+          longitude: data.current_longitude
+        } : undefined,
       } : null;
     } catch (error) {
       console.error('Error getting driver by user ID:', error);
@@ -161,7 +171,11 @@ export class DatabaseService {
     try {
       const { error } = await supabase
         .from('drivers')
-        .update({ is_online: isAvailable })
+        .update({ 
+          is_online: isAvailable,
+          is_available: isAvailable,
+          updated_at: new Date().toISOString()
+        })
         .eq('id', driverId);
 
       if (error) throw error;
@@ -175,53 +189,43 @@ export class DatabaseService {
   // Get user bookings
   async getUserBookings(userId: string): Promise<Booking[]> {
     try {
-      // For now, return mock data since we don't have the actual bookings table
-      // In production, you would query your Supabase bookings table
-      const mockBookings: Booking[] = [
-        {
-          id: '1',
-          userId: userId,
-          driverId: 'driver_1',
-          pickupLocation: {
-            latitude: 11.8469,
-            longitude: 13.1571,
-            address: 'Maiduguri Central Market'
-          },
-          dropoffLocation: {
-            latitude: 11.8569,
-            longitude: 13.1671,
-            address: 'University of Maiduguri'
-          },
-          status: 'completed',
-          estimatedPrice: 1500,
-          finalPrice: 1500,
-          vehicleType: 'sedan',
-          createdAt: new Date('2024-01-15'),
-          updatedAt: new Date('2024-01-15')
+      const { data, error } = await supabase
+        .from('bookings')
+        .select(`
+          *,
+          driver:drivers(full_name, vehicle_plate, vehicle_type)
+        `)
+        .eq('user_id', userId)
+        .order('created_at', { ascending: false });
+
+      if (error) {
+        console.error('Error fetching bookings:', error);
+        return [];
+      }
+
+      if (!data) return [];
+
+      return data.map(booking => ({
+        id: booking.id,
+        userId: booking.user_id,
+        driverId: booking.driver_id || undefined,
+        pickupLocation: {
+          latitude: booking.pickup_latitude,
+          longitude: booking.pickup_longitude,
+          address: booking.pickup_address
         },
-        {
-          id: '2',
-          userId: userId,
-          driverId: 'driver_2',
-          pickupLocation: {
-            latitude: 11.8369,
-            longitude: 13.1471,
-            address: 'Maiduguri International Airport'
-          },
-          dropoffLocation: {
-            latitude: 11.8469,
-            longitude: 13.1571,
-            address: 'Maiduguri Central Market'
-          },
-          status: 'ongoing',
-          estimatedPrice: 2500,
-          vehicleType: 'suv',
-          createdAt: new Date(),
-          updatedAt: new Date()
-        }
-      ];
-      
-      return mockBookings;
+        dropoffLocation: {
+          latitude: booking.dropoff_latitude,
+          longitude: booking.dropoff_longitude,
+          address: booking.dropoff_address
+        },
+        status: booking.status as any,
+        estimatedPrice: booking.estimated_price,
+        finalPrice: booking.final_price || undefined,
+        vehicleType: booking.vehicle_type,
+        createdAt: new Date(booking.created_at),
+        updatedAt: new Date(booking.updated_at)
+      }));
     } catch (error) {
       console.error('Error getting user bookings:', error);
       return [];
@@ -231,7 +235,7 @@ export class DatabaseService {
   // Get payment history
   async getPaymentHistory(userId: string): Promise<Payment[]> {
     try {
-      // For now, return mock data
+      // For now, return mock data since we don't have a separate payments table
       const mockPayments: Payment[] = [
         {
           id: '1',
@@ -269,7 +273,8 @@ export class DatabaseService {
       const { data: drivers, error } = await supabase
         .from('drivers')
         .select('*')
-        .eq('is_online', true);
+        .eq('is_online', true)
+        .eq('is_available', true);
 
       if (error) {
         console.error('Error fetching drivers:', error);
@@ -282,13 +287,19 @@ export class DatabaseService {
 
       return drivers.map((driver, index) => ({
         id: driver.id,
-        name: `Driver ${driver.id.slice(-4)}`,
+        name: driver.full_name || `Driver ${driver.id.slice(-4)}`,
         rating: driver.rating || 4.5 + (Math.random() * 0.5),
-        location: driver.current_location || this.generateNearbyLocation(location, index),
+        location: driver.current_latitude && driver.current_longitude ? {
+          latitude: driver.current_latitude,
+          longitude: driver.current_longitude
+        } : this.generateNearbyLocation(location, index),
         vehicle_type: driver.vehicle_type || 'standard',
-        license_plate: driver.license_plate || `BOR-${Math.random().toString(36).substr(2, 6).toUpperCase()}`,
+        license_plate: driver.license_plate || driver.vehicle_plate || `BOR-${Math.random().toString(36).substr(2, 6).toUpperCase()}`,
         is_online: driver.is_online,
-        current_location: driver.current_location || this.generateNearbyLocation(location, index),
+        current_location: driver.current_latitude && driver.current_longitude ? {
+          latitude: driver.current_latitude,
+          longitude: driver.current_longitude
+        } : this.generateNearbyLocation(location, index),
       }));
     } catch (error) {
       console.error('Error in getNearbyDrivers:', error);
@@ -311,7 +322,7 @@ export class DatabaseService {
   private getMockDrivers(center: { latitude: number; longitude: number }): DatabaseDriver[] {
     const mockDrivers: DatabaseDriver[] = [
       {
-        id: 'driver_1',
+        id: 'd1001',
         name: 'Musa Ibrahim',
         rating: 4.8,
         location: this.generateNearbyLocation(center, 0),
@@ -321,7 +332,7 @@ export class DatabaseService {
         current_location: this.generateNearbyLocation(center, 0),
       },
       {
-        id: 'driver_2',
+        id: 'd1002',
         name: 'Ahmed Mohammed',
         rating: 4.9,
         location: this.generateNearbyLocation(center, 1),
@@ -340,7 +351,11 @@ export class DatabaseService {
     try {
       const { error } = await supabase
         .from('drivers')
-        .update({ current_location: location })
+        .update({ 
+          current_latitude: location.latitude,
+          current_longitude: location.longitude,
+          updated_at: new Date().toISOString()
+        })
         .eq('id', driverId);
 
       if (error) throw error;
@@ -362,13 +377,19 @@ export class DatabaseService {
 
       return data ? {
         id: data.id,
-        name: `Driver ${data.id.slice(-4)}`,
+        name: data.full_name || `Driver ${data.id.slice(-4)}`,
         rating: data.rating || 4.5,
-        location: data.current_location,
+        location: data.current_latitude && data.current_longitude ? {
+          latitude: data.current_latitude,
+          longitude: data.current_longitude
+        } : undefined,
         vehicle_type: data.vehicle_type,
-        license_plate: data.license_plate,
+        license_plate: data.license_plate || data.vehicle_plate,
         is_online: data.is_online,
-        current_location: data.current_location,
+        current_location: data.current_latitude && data.current_longitude ? {
+          latitude: data.current_latitude,
+          longitude: data.current_longitude
+        } : undefined,
       } : null;
     } catch (error) {
       console.error('Error getting driver:', error);

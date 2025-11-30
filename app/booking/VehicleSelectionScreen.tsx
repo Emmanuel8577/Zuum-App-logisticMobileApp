@@ -36,18 +36,10 @@ interface VehicleType {
   features: string[];
 }
 
-type RootStackParamList = {
-  'booking/DriverSelectionScreen': {
-    pickupLocation: { coordinate: Coordinate; address: string };
-    dropoffLocation: { coordinate: Coordinate; address: string };
-    selectedVehicle: VehicleType;
-  };
-};
-
 const vehicleTypes: VehicleType[] = [
   {
     id: '1',
-    name: 'Just Go',
+    name: 'Electric Car 1',
     description: 'Affordable everyday rides',
     price: '₦2,500',
     estimatedTime: '2 min',
@@ -57,7 +49,7 @@ const vehicleTypes: VehicleType[] = [
   },
   {
     id: '2',
-    name: 'Electric Car',
+    name: 'Electric Car 2',
     description: 'Eco-friendly premium ride',
     price: '₦8,000',
     estimatedTime: '5 min',
@@ -68,7 +60,7 @@ const vehicleTypes: VehicleType[] = [
   },
   {
     id: '3',
-    name: 'Comfort',
+    name: 'Electric Car 3',
     description: 'Extra legroom and comfort',
     price: '₦5,000',
     estimatedTime: '3 min',
@@ -78,7 +70,7 @@ const vehicleTypes: VehicleType[] = [
   },
   {
     id: '4',
-    name: 'Economy',
+    name: 'Electric Car 4',
     description: 'Budget-friendly option',
     price: '₦2,500',
     estimatedTime: '4 min',
@@ -88,7 +80,7 @@ const vehicleTypes: VehicleType[] = [
   },
   {
     id: '5',
-    name: 'Premium',
+    name: 'Electric Car 5',
     description: 'Luxury experience',
     price: '₦12,000',
     estimatedTime: '2 min',
@@ -98,7 +90,7 @@ const vehicleTypes: VehicleType[] = [
   },
   {
     id: '6',
-    name: 'Taxi 4 Seats',
+    name: 'Electric Car 6',
     description: 'Standard taxi service',
     price: '₦3,000',
     estimatedTime: '3 min',
@@ -108,7 +100,7 @@ const vehicleTypes: VehicleType[] = [
   },
   {
     id: '7',
-    name: 'Taxi 7 Seats',
+    name: 'Electric Car 7',
     description: 'Group travel option',
     price: '₦4,500',
     estimatedTime: '4 min',
@@ -453,13 +445,13 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     paddingHorizontal: 20,
-    paddingTop: 10,
+    paddingTop: 8,
     paddingBottom: 30,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: -4 },
     shadowOpacity: 0.1,
     shadowRadius: 12,
-    elevation: 8,
+    elevation: 12,
   },
   panelHeader: {
     alignItems: 'center',
@@ -467,7 +459,7 @@ const styles = StyleSheet.create({
   },
   panelHandle: {
     width: 40,
-    height: 4,
+    height: 6,
     backgroundColor: '#E0E0E0',
     borderRadius: 2,
     marginBottom: 15,

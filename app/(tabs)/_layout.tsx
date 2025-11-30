@@ -30,8 +30,8 @@ export default function TabLayout() {
           borderTopWidth: 1,
           borderTopColor: '#E5E5EA',
           // Use safe area insets for proper positioning
-          height: Platform.OS === 'ios' ? 60 + insets.bottom : 65,
-          paddingBottom: Platform.OS === 'ios' ? insets.bottom : 12,
+          height: Platform.OS === 'ios' ? 90 + insets.bottom : 95,
+          paddingBottom: Platform.OS === 'ios' ? insets.bottom : 28,
           paddingTop: 8,
           elevation: 8,
           shadowColor: '#000',

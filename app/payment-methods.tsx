@@ -146,8 +146,8 @@ const PaymentMethodsScreen: React.FC = () => {
       const cardToSave = {
         last4: cardData.cardNumber.slice(-4),
         brand: getCardBrand(cardData.cardNumber),
-        expiry_month: month, // Now month and year are accessible
-        expiry_year: `20${year}`, // Now month and year are accessible
+        expiry_month: month,
+        expiry_year: `20${year}`,
         is_default: cards.length === 0,
       };
 
@@ -187,6 +187,7 @@ const PaymentMethodsScreen: React.FC = () => {
       setIsLoading(false);
     }
   };
+
   const getCardBrand = (cardNumber: string): string => {
     const cleaned = cardNumber.replace(/\s/g, "");
 

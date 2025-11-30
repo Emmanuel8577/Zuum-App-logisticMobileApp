@@ -1,5 +1,4 @@
 import { Ionicons } from '@expo/vector-icons';
-import { NavigationProp, RouteProp, useNavigation } from '@react-navigation/native';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
 import {
@@ -52,27 +51,7 @@ interface Driver {
   vehiclePlate: string;
 }
 
-type RootStackParamList = {
-  'booking/BookingConfirmationScreen': {
-    pickupLocation: { coordinate: Coordinate; address: string };
-    dropoffLocation: { coordinate: Coordinate; address: string };
-    selectedVehicle: VehicleType;
-    selectedDriver: Driver;
-  };
-};
-
-type DriverSelectionScreenRouteProp = RouteProp<{
-  'booking/DriverSelectionScreen': {
-    pickupLocation: { coordinate: Coordinate; address: string };
-    dropoffLocation: { coordinate: Coordinate; address: string };
-    selectedVehicle: VehicleType;
-  };
-}, 'booking/DriverSelectionScreen'>;
-
-type NavigationProps = NavigationProp<RootStackParamList>;
-
 const DriverSelectionScreen: React.FC = () => {
-  const navigation = useNavigation<NavigationProps>();
   const params = useLocalSearchParams();
   const mapRef = useRef<MapView>(null);
   const fadeAnim = useRef(new Animated.Value(0)).current;

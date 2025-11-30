@@ -1,12 +1,15 @@
 // app/_layout.tsx - ONLY fix the layout structure
 import { useFonts } from "expo-font";
 import { Stack } from "expo-router";
+import { StatusBar } from 'expo-status-bar';
 import React, { useEffect, useState } from "react";
 import { ActivityIndicator, Text, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import "react-native-reanimated";
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider, useAuth } from "../contexts/AuthContext";
+
+
 
 function LoadingScreen({ message }: { message: string }) {
   return (
@@ -25,22 +28,28 @@ function AppContent() {
   }
 
   return (
-    <Stack screenOptions={{ headerShown: false }}>
-      {/* Keep all screens at root level to fix warnings */}
-      <Stack.Screen name="callback" options={{ headerShown: false }} />
-      <Stack.Screen name="index" options={{ headerShown: false }} />
-      <Stack.Screen name="SplashScreen" options={{ headerShown: false }} />
-      <Stack.Screen name="onboarding" options={{ headerShown: false }} />
-      <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-      <Stack.Screen name="(driver-tabs)" options={{ headerShown: false }} />
-      <Stack.Screen name="driver" options={{ headerShown: false }} />
-      <Stack.Screen name="Auth" options={{ headerShown: false }} />
-    
-      <Stack.Screen name="personal-info" options={{ headerShown: false }} />
-      <Stack.Screen name="payment-methods" options={{ headerShown: false }} />
-      
-      <Stack.Screen name="+not-found" />
-    </Stack>
+      <AuthProvider>
+      <StatusBar style="auto" />
+      <Stack screenOptions={{ headerShown: false }}>
+        <Stack.Screen name="SplashScreen" />
+        <Stack.Screen name="callback" />
+        <Stack.Screen name="index" />
+        <Stack.Screen name="onboarding" />
+        <Stack.Screen name="payment-methods" />
+        <Stack.Screen name="personal-info" />
+        <Stack.Screen name="saved-places" />
+        <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="(driver-tabs)" />
+        <Stack.Screen name="Auth" />
+        <Stack.Screen name="booking" />
+        <Stack.Screen name="chat/chatScreen" />
+        <Stack.Screen name="driver" />
+        <Stack.Screen name="home/homeScreen" />
+        <Stack.Screen name="services/DropOffLocationScreen" />
+        <Stack.Screen name="services/ManualLocationScreen" />
+        <Stack.Screen name="+not-found" />
+      </Stack>
+    </AuthProvider>
   );
 }
 
