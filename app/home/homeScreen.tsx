@@ -113,7 +113,7 @@ const getEnhancedDirections = async (start: Coordinate, end: Coordinate) => {
 const HomeScreen: React.FC = () => {
   const navigation = useNavigation<HomeNavigationProp>();
   const route = useRoute<HomeScreenRouteProp>();
-  const { user } = useAuth();
+  const { user, signOut } = useAuth();
   const [currentLocation, setCurrentLocation] = useState<Coordinate>({
     latitude: 11.8469,
     longitude: 13.1571,
@@ -137,8 +137,10 @@ const HomeScreen: React.FC = () => {
   const [isLoadingRoute, setIsLoadingRoute] = useState<boolean>(false);
   const [currentAddress, setCurrentAddress] = useState<string>("Getting your location...");
   const [mapType, setMapType] = useState<'standard' | 'satellite' | 'hybrid'>('standard');
+  const [showSidebar, setShowSidebar] = useState(false);
 
   const translateY = useRef(new Animated.Value(0)).current;
+  const sidebarTranslateX = useRef(new Animated.Value(-width)).current;
   const minPanelHeight = 120;
   const maxPanelHeight = height * 0.5;
 
@@ -179,6 +181,38 @@ const HomeScreen: React.FC = () => {
       console.error('Reverse geocoding error:', error);
       return "Maiduguri, Borno State";
     }
+  };
+
+  // Toggle sidebar
+  const toggleSidebar = () => {
+    if (showSidebar) {
+      // Close sidebar
+      Animated.spring(sidebarTranslateX, {
+        toValue: -width,
+        useNativeDriver: true,
+        tension: 50,
+        friction: 7,
+      }).start(() => setShowSidebar(false));
+    } else {
+      // Open sidebar
+      setShowSidebar(true);
+      Animated.spring(sidebarTranslateX, {
+        toValue: 0,
+        useNativeDriver: true,
+        tension: 50,
+        friction: 7,
+      }).start();
+    }
+  };
+
+  // Close sidebar
+  const closeSidebar = () => {
+    Animated.spring(sidebarTranslateX, {
+      toValue: -width,
+      useNativeDriver: true,
+      tension: 50,
+      friction: 7,
+    }).start(() => setShowSidebar(false));
   };
 
   // Handle selected drop-off location from navigation params
@@ -397,9 +431,152 @@ const HomeScreen: React.FC = () => {
     }
   };
 
+  // Menu items for sidebar
+  const menuItems = [
+    {
+      id: 'payment',
+      title: 'Payment',
+      icon: 'card-outline',
+      screen: '/payment-methods',
+    },
+    {
+      id: 'trips',
+      title: 'My Trips',
+      icon: 'car-sport-outline',
+      screen: '/bookings',
+    },
+    {
+      id: 'promotions',
+      title: 'Promotions',
+      icon: 'gift-outline',
+      screen: '',
+    },
+    {
+      id: 'support',
+      title: 'Support',
+      icon: 'help-circle-outline',
+      screen: '',
+    },
+    {
+      id: 'about',
+      title: 'About',
+      icon: 'information-circle-outline',
+      screen: '',
+    },
+  ];
+
+  const handleMenuItemPress = (screen: string) => {
+    closeSidebar();
+    setTimeout(() => {
+      router.push(screen as any);
+    }, 300);
+  };
+
+  const handleLogout = () => {
+    Alert.alert(
+      'Logout',
+      'Are you sure you want to logout?',
+      [
+        {
+          text: 'Cancel',
+          style: 'cancel',
+        },
+        {
+          text: 'Logout',
+          style: 'destructive',
+          onPress: async () => {
+            closeSidebar();
+            setTimeout(async () => {
+              await signOut();
+              router.replace('/Auth/signInScreen');
+            }, 300);
+          },
+        },
+      ]
+    );
+  };
+
   return (
     <SafeAreaView style={styles.container}>
       <StatusBar barStyle="dark-content" backgroundColor="white" />
+
+      {/* Sidebar Overlay */}
+      {showSidebar && (
+        <TouchableOpacity
+          style={styles.sidebarOverlay}
+          activeOpacity={1}
+          onPress={closeSidebar}
+        />
+      )}
+
+      {/* Sidebar */}
+      <Animated.View
+        style={[
+          styles.sidebar,
+          {
+            transform: [{ translateX: sidebarTranslateX }],
+          },
+        ]}
+      >
+        <ScrollView style={styles.sidebarScrollView}>
+          {/* User Info Section */}
+          <View style={styles.userInfoSection}>
+            <View style={styles.userAvatarContainer}>
+              {user?.avatar_url ? (
+                <Image 
+                  source={{ uri: user.avatar_url }}
+                  style={styles.sidebarAvatar}
+                />
+              ) : (
+                <View style={styles.sidebarAvatarPlaceholder}>
+                  <FontAwesome5 name="user" size={30} color="#666" />
+                </View>
+              )}
+            </View>
+            <Text style={styles.userName}>
+              {user?.email?.split('@')[0] || 'Guest User'}
+            </Text>
+            <Text style={styles.userEmail}>
+              {user?.email || 'guest@example.com'}
+            </Text>
+            
+            <TouchableOpacity 
+              style={styles.myProfileButton}
+              onPress={() => handleMenuItemPress('/profile')}
+            >
+              <Text style={styles.myProfileText}>My Profile</Text>
+            </TouchableOpacity>
+          </View>
+
+          {/* Menu Items */}
+          <View style={styles.menuSection}>
+            {menuItems.map((item) => (
+              <TouchableOpacity
+                key={item.id}
+                style={styles.menuItem}
+                onPress={() => handleMenuItemPress(item.screen)}
+              >
+                <View style={styles.menuItemLeft}>
+                  <Ionicons name={item.icon as any} size={22} color="#666" />
+                  <Text style={styles.menuItemText}>{item.title}</Text>
+                </View>
+                <Ionicons name="chevron-forward" size={18} color="#999" />
+              </TouchableOpacity>
+            ))}
+          </View>
+
+          {/* Logout Button */}
+          {user && (
+            <TouchableOpacity
+              style={styles.logoutButton}
+              onPress={handleLogout}
+            >
+              <Ionicons name="log-out-outline" size={22} color="#FF3B30" />
+              <Text style={styles.logoutText}>Logout</Text>
+            </TouchableOpacity>
+          )}
+        </ScrollView>
+      </Animated.View>
 
       <View style={styles.mapContainer}>
         <MapView
@@ -492,6 +669,18 @@ const HomeScreen: React.FC = () => {
             ) : (
               <FontAwesome5 name="user" size={24} color="#666" />
             )}
+          </TouchableOpacity>
+          
+          {/* Hamburger Menu Button */}
+          <TouchableOpacity 
+            style={styles.hamburgerMenuButton}
+            onPress={toggleSidebar}
+          >
+            <Ionicons 
+              name={showSidebar ? "close" : "menu"} 
+              size={24} 
+              color="#333" 
+            />
           </TouchableOpacity>
         </View>
 
@@ -666,6 +855,7 @@ const styles = StyleSheet.create({
     top: 50,
     left: 20,
     zIndex: 1000,
+    alignItems: 'center',
   },
   profilePicture: {
     width: 50,
@@ -686,6 +876,22 @@ const styles = StyleSheet.create({
     width: 46,
     height: 46,
     borderRadius: 23,
+  },
+  hamburgerMenuButton: {
+    marginTop: 10,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: "white",
+    justifyContent: "center",
+    alignItems: "center",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.2,
+    shadowRadius: 4,
+    elevation: 5,
+    borderWidth: 1,
+    borderColor: "#f0f0f0",
   },
   locationButton: {
     position: "absolute",
@@ -914,6 +1120,124 @@ const styles = StyleSheet.create({
     color: "white",
     fontSize: 16,
     fontWeight: "600",
+  },
+  // Sidebar Styles
+  sidebarOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    zIndex: 2000,
+  },
+  sidebar: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    bottom: 0,
+    width: width * 0.8,
+    backgroundColor: 'white',
+    zIndex: 2001,
+    shadowColor: '#000',
+    shadowOffset: { width: 2, height: 0 },
+    shadowOpacity: 0.2,
+    shadowRadius: 8,
+    elevation: 10,
+  },
+  sidebarScrollView: {
+    flex: 1,
+  },
+  userInfoSection: {
+    padding: 24,
+    backgroundColor: '#f8f9fa',
+    borderBottomWidth: 1,
+    borderBottomColor: '#e9ecef',
+  },
+  userAvatarContainer: {
+    alignItems: 'center',
+    marginBottom: 16,
+    marginTop:14
+  },
+  sidebarAvatar: {
+    width: 80,
+    height: 80,
+    borderRadius: 40,
+    borderWidth: 3,
+    borderColor: '#2196F3',
+  },
+  sidebarAvatarPlaceholder: {
+    width: 80,
+    height: 80,
+    borderRadius: 40,
+    backgroundColor: '#e9ecef',
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 3,
+    borderColor: '#2196F3',
+  },
+  userName: {
+    fontSize: 20,
+    fontWeight: 'bold',
+    color: '#333',
+    textAlign: 'center',
+    marginBottom: 4,
+  },
+  userEmail: {
+    fontSize: 14,
+    color: '#666',
+    textAlign: 'center',
+    marginBottom: 16,
+  },
+  myProfileButton: {
+    backgroundColor: '#2196F3',
+    paddingVertical: 10,
+    paddingHorizontal: 20,
+    borderRadius: 20,
+    alignSelf: 'center',
+  },
+  myProfileText: {
+    color: 'white',
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  menuSection: {
+    paddingVertical: 16,
+  },
+  menuItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 16,
+    paddingHorizontal: 24,
+    borderBottomWidth: 1,
+    borderBottomColor: '#f5f5f5',
+  },
+  menuItemLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+  },
+  menuItemText: {
+    fontSize: 16,
+    color: '#333',
+    marginLeft: 16,
+    fontWeight: '500',
+  },
+  logoutButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 18,
+    paddingHorizontal: 24,
+    marginTop: 16,
+    borderTopWidth: 1,
+    borderTopColor: '#f5f5f5',
+  },
+  logoutText: {
+    fontSize: 16,
+    color: '#FF3B30',
+    marginLeft: 16,
+    fontWeight: '500',
   },
 });
 

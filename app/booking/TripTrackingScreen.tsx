@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Alert,
@@ -17,17 +17,21 @@ import MapView, { Marker, Polyline } from 'react-native-maps';
 
 const { width, height } = Dimensions.get('window');
 
-interface Location {
-  address: string;
+interface Coordinate {
   latitude: number;
   longitude: number;
+}
+
+interface LocationData {
+  coordinate: Coordinate;
+  address: string;
 }
 
 interface Booking {
   id: string;
   userId: string;
-  pickupLocation: Location;
-  dropoffLocation: Location;
+  pickupLocation: LocationData;
+  dropoffLocation: LocationData;
   estimatedPrice: number;
   finalPrice?: number;
   status: 'requested' | 'accepted' | 'ongoing' | 'completed' | 'cancelled';
@@ -69,11 +73,15 @@ interface TripTrackingScreenProps {
   route?: {
     params?: {
       bookingId?: string;
+      pickupLocation?: string;
+      dropoffLocation?: string;
+      driverId?: string;
     };
   };
 }
 
 const TripTrackingScreen: React.FC<TripTrackingScreenProps> = ({ route }) => {
+  const params = useLocalSearchParams();
   const [booking, setBooking] = useState<Booking | null>(null);
   const [driver, setDriver] = useState<Driver | null>(null);
   const [driverLocation, setDriverLocation] = useState<{
@@ -84,14 +92,20 @@ const TripTrackingScreen: React.FC<TripTrackingScreenProps> = ({ route }) => {
   const [tripProgress, setTripProgress] = useState(0);
   const progressAnim = useRef(new Animated.Value(0)).current;
 
-  const routeCoordinates = [
+  // Parse real location data from params
+  const pickupLocation = params.pickupLocation ? JSON.parse(params.pickupLocation as string) : null;
+  const dropoffLocation = params.dropoffLocation ? JSON.parse(params.dropoffLocation as string) : null;
+
+  // Create route coordinates based on actual locations
+  const routeCoordinates = pickupLocation && dropoffLocation ? [
+    pickupLocation.coordinate,
+    dropoffLocation.coordinate,
+  ] : [
     { latitude: 11.8469, longitude: 13.1571 },
-    { latitude: 11.8514, longitude: 13.1592 },
-    { latitude: 11.8583, longitude: 13.1667 },
     { latitude: 11.8600, longitude: 13.1700 },
   ];
 
-  const [region] = useState({
+  const [region, setRegion] = useState({
     latitude: 11.8469,
     longitude: 13.1571,
     latitudeDelta: 0.02,
@@ -121,22 +135,53 @@ const TripTrackingScreen: React.FC<TripTrackingScreenProps> = ({ route }) => {
     };
   }, []);
 
+  // Update map region to include both pickup and dropoff locations
+  useEffect(() => {
+    if (pickupLocation && dropoffLocation) {
+      const minLat = Math.min(pickupLocation.coordinate.latitude, dropoffLocation.coordinate.latitude);
+      const maxLat = Math.max(pickupLocation.coordinate.latitude, dropoffLocation.coordinate.latitude);
+      const minLng = Math.min(pickupLocation.coordinate.longitude, dropoffLocation.coordinate.longitude);
+      const maxLng = Math.max(pickupLocation.coordinate.longitude, dropoffLocation.coordinate.longitude);
+
+      const latDelta = (maxLat - minLat) * 1.5;
+      const lngDelta = (maxLng - minLng) * 1.5;
+
+      setRegion({
+        latitude: (minLat + maxLat) / 2,
+        longitude: (minLng + maxLng) / 2,
+        latitudeDelta: Math.max(latDelta, 0.02),
+        longitudeDelta: Math.max(lngDelta, 0.02),
+      });
+    }
+  }, [pickupLocation, dropoffLocation]);
+
   const updateDriverLocation = async () => {
     if (!driver) return;
     
     try {
-      // Simulate driver movement for demo purposes
-      if (driverLocation) {
-        const newLocation = {
-          latitude: driverLocation.latitude + (Math.random() - 0.5) * 0.001,
-          longitude: driverLocation.longitude + (Math.random() - 0.5) * 0.001,
-        };
-        setDriverLocation(newLocation);
+      // Simulate driver movement towards dropoff location
+      if (driverLocation && dropoffLocation) {
+        const targetLat = dropoffLocation.coordinate.latitude;
+        const targetLng = dropoffLocation.coordinate.longitude;
         
-        setDriver(prev => prev ? { 
-          ...prev, 
-          location: newLocation 
-        } : null);
+        const latDiff = targetLat - driverLocation.latitude;
+        const lngDiff = targetLng - driverLocation.longitude;
+        
+        const distance = Math.sqrt(latDiff * latDiff + lngDiff * lngDiff);
+        
+        if (distance > 0.001) { // If not too close to destination
+          const moveFactor = 0.0005; // Small movement factor
+          const newLocation = {
+            latitude: driverLocation.latitude + (latDiff / distance) * moveFactor,
+            longitude: driverLocation.longitude + (lngDiff / distance) * moveFactor,
+          };
+          setDriverLocation(newLocation);
+          
+          setDriver(prev => prev ? { 
+            ...prev, 
+            location: newLocation 
+          } : null);
+        }
       }
     } catch (error) {
       console.error('Error updating driver location:', error);
@@ -147,21 +192,36 @@ const TripTrackingScreen: React.FC<TripTrackingScreenProps> = ({ route }) => {
     try {
       setLoading(true);
       
+      // Use actual location data from params
+      const actualPickupLocation = pickupLocation || {
+        coordinate: { latitude: 11.8469, longitude: 13.1571 },
+        address: 'Maiduguri Monday Market',
+      };
+      
+      const actualDropoffLocation = dropoffLocation || {
+        coordinate: { latitude: 11.8600, longitude: 13.1700 },
+        address: 'University of Maiduguri',
+      };
+
+      // Calculate approximate distance and duration based on coordinates
+      const latDiff = actualDropoffLocation.coordinate.latitude - actualPickupLocation.coordinate.latitude;
+      const lngDiff = actualDropoffLocation.coordinate.longitude - actualPickupLocation.coordinate.longitude;
+      const distanceKm = Math.sqrt(latDiff * latDiff + lngDiff * lngDiff) * 111; // Approximate km conversion
+      const estimatedTime = Math.round(distanceKm * 4); // ~4 min per km
+
       const mockBooking: Booking = {
-        id: 'booking_123',
-        userId: 'user_123', // Using mock user ID instead of useAuth
+        id: params.bookingId as string || 'booking_123',
+        userId: 'user_123',
         pickupLocation: {
-          address: 'Maiduguri Monday Market',
-          latitude: 11.8469,
-          longitude: 13.1571,
+          coordinate: actualPickupLocation.coordinate,
+          address: actualPickupLocation.address,
         },
         dropoffLocation: {
-          address: 'University of Maiduguri',
-          latitude: 11.8600,
-          longitude: 13.1700,
+          coordinate: actualDropoffLocation.coordinate,
+          address: actualDropoffLocation.address,
         },
-        estimatedPrice: 2500,
-        finalPrice: 2500,
+        estimatedPrice: Math.round(distanceKm * 1000), // ₦1000 per km
+        finalPrice: Math.round(distanceKm * 1000),
         status: 'ongoing',
         vehicleType: 'standard',
         paymentStatus: 'completed',
@@ -173,13 +233,13 @@ const TripTrackingScreen: React.FC<TripTrackingScreenProps> = ({ route }) => {
         },
         createdAt: new Date(),
         updatedAt: new Date(),
-        driverId: 'driver_123',
-        distance: '2.5',
-        duration: '8',
+        driverId: params.driverId as string || 'driver_123',
+        distance: distanceKm.toFixed(1),
+        duration: estimatedTime.toString(),
       };
 
       const mockDriver: Driver = {
-        id: 'driver_123',
+        id: params.driverId as string || 'driver_123',
         name: 'Gregory Smith',
         phone: '+2348012345678',
         email: 'gregory@zuum.com',
@@ -188,8 +248,8 @@ const TripTrackingScreen: React.FC<TripTrackingScreenProps> = ({ route }) => {
         rating: 4.8,
         totalRides: 342,
         location: {
-          latitude: 11.8480,
-          longitude: 13.1580,
+          latitude: actualPickupLocation.coordinate.latitude + 0.001,
+          longitude: actualPickupLocation.coordinate.longitude + 0.001,
         },
         isAvailable: false,
         createdAt: new Date(),
@@ -210,7 +270,7 @@ const TripTrackingScreen: React.FC<TripTrackingScreenProps> = ({ route }) => {
   };
 
   const handleBackToHome = () => {
-    router.replace('/(tabs)/home'); // Replace with your actual home screen route
+    router.replace('/(tabs)/home');
   };
 
   const handleCancelRequest = () => {
@@ -224,8 +284,6 @@ const TripTrackingScreen: React.FC<TripTrackingScreenProps> = ({ route }) => {
           style: 'destructive',
           onPress: async () => {
             try {
-              // For demo purposes, just navigate back to home
-              // In a real app, you would cancel the booking in your database
               handleBackToHome();
             } catch (error) {
               console.error('Error cancelling trip:', error);
@@ -269,6 +327,21 @@ const TripTrackingScreen: React.FC<TripTrackingScreenProps> = ({ route }) => {
     );
   }
 
+  // Validate data
+  if (!booking || !pickupLocation || !dropoffLocation) {
+    return (
+      <SafeAreaView style={styles.container}>
+        <StatusBar barStyle="dark-content" backgroundColor="white" />
+        <View style={styles.errorContainer}>
+          <Text style={styles.errorText}>Missing trip information</Text>
+          <TouchableOpacity style={styles.backButton} onPress={handleBackToHome}>
+            <Text style={styles.backButtonText}>Back to Home</Text>
+          </TouchableOpacity>
+        </View>
+      </SafeAreaView>
+    );
+  }
+
   return (
     <SafeAreaView style={styles.container}>
       <StatusBar barStyle="dark-content" backgroundColor="white" />
@@ -286,26 +359,26 @@ const TripTrackingScreen: React.FC<TripTrackingScreenProps> = ({ route }) => {
       <View style={styles.mapContainer}>
         <MapView
           style={styles.map}
-          initialRegion={region}
+          region={region}
           showsUserLocation={true}
           showsMyLocationButton={false}
         >
           {/* Pickup Marker */}
           <Marker
-            coordinate={routeCoordinates[0]}
+            coordinate={booking.pickupLocation.coordinate}
             title="Pickup Location"
-            description={booking?.pickupLocation?.address}
+            description={booking.pickupLocation.address}
           >
             <View style={styles.pickupMarker}>
               <View style={styles.pickupDot} />
             </View>
           </Marker>
 
-          {/* Dropoff Marker */}
+          {/* Dropoff Marker - Using user's selected location */}
           <Marker
-            coordinate={routeCoordinates[3]}
+            coordinate={booking.dropoffLocation.coordinate}
             title="Dropoff Location"
-            description={booking?.dropoffLocation?.address}
+            description={booking.dropoffLocation.address}
           >
             <View style={styles.dropoffMarker}>
               <Ionicons name="location" size={20} color="white" />
@@ -325,7 +398,7 @@ const TripTrackingScreen: React.FC<TripTrackingScreenProps> = ({ route }) => {
             </Marker>
           )}
 
-          {/* Route Polyline */}
+          {/* Route Polyline connecting actual locations */}
           <Polyline
             coordinates={routeCoordinates}
             strokeColor="#0282F8"
@@ -388,7 +461,7 @@ const TripTrackingScreen: React.FC<TripTrackingScreenProps> = ({ route }) => {
           </View>
         </View>
 
-        {/* Trip Details */}
+        {/* Trip Details - Showing actual user-selected locations */}
         <View style={styles.tripDetails}>
           <View style={styles.locationInfo}>
             <View style={styles.routeIndicator}>
@@ -397,12 +470,18 @@ const TripTrackingScreen: React.FC<TripTrackingScreenProps> = ({ route }) => {
               <View style={styles.dropoffIndicator} />
             </View>
             <View style={styles.locationTexts}>
-              <Text style={styles.locationText} numberOfLines={1}>
-                {booking?.pickupLocation?.address || 'Pickup location'}
-              </Text>
-              <Text style={styles.locationText} numberOfLines={1}>
-                {booking?.dropoffLocation?.address || 'Dropoff location'}
-              </Text>
+              <View style={styles.locationItem}>
+                <Text style={styles.locationLabel}>FROM:</Text>
+                <Text style={styles.locationText} numberOfLines={2}>
+                  {booking.pickupLocation.address}
+                </Text>
+              </View>
+              <View style={styles.locationItem}>
+                <Text style={styles.locationLabel}>TO:</Text>
+                <Text style={styles.locationText} numberOfLines={2}>
+                  {booking.dropoffLocation.address}
+                </Text>
+              </View>
             </View>
           </View>
 
@@ -411,17 +490,19 @@ const TripTrackingScreen: React.FC<TripTrackingScreenProps> = ({ route }) => {
             <View style={styles.statItem}>
               <Ionicons name="time" size={20} color="#0282F8" />
               <Text style={styles.statLabel}>TIME</Text>
-              <Text style={styles.statValue}>{booking?.duration || 8} min</Text>
+              <Text style={styles.statValue}>{booking.duration} min</Text>
             </View>
             <View style={styles.statItem}>
               <Ionicons name="location" size={20} color="#0282F8" />
               <Text style={styles.statLabel}>DISTANCE</Text>
-              <Text style={styles.statValue}>{booking?.distance || 2.5} km</Text>
+              <Text style={styles.statValue}>{booking.distance} km</Text>
             </View>
             <View style={styles.statItem}>
               <Ionicons name="pricetag" size={20} color="#0282F8" />
               <Text style={styles.statLabel}>FARE</Text>
-              <Text style={styles.statValue}>₦{(booking?.finalPrice || booking?.estimatedPrice || 2500).toLocaleString()}</Text>
+              <Text style={styles.statValue}>
+                ₦{booking.finalPrice?.toLocaleString() || booking.estimatedPrice.toLocaleString()}
+              </Text>
             </View>
           </View>
         </View>
@@ -453,6 +534,18 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: 'white',
   },
+  errorContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  errorText: {
+    fontSize: 18,
+    color: '#FF3B30',
+    textAlign: 'center',
+    marginBottom: 20,
+  },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -471,6 +564,11 @@ const styles = StyleSheet.create({
     backgroundColor: '#F5F5F5',
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  backButtonText: {
+    color: '#0282F8',
+    fontSize: 16,
+    fontWeight: '600',
   },
   headerTitle: {
     fontSize: 18,
@@ -638,12 +736,20 @@ const styles = StyleSheet.create({
   },
   locationTexts: {
     flex: 1,
-    justifyContent: 'space-between',
+  },
+  locationItem: {
+    marginBottom: 12,
+  },
+  locationLabel: {
+    fontSize: 12,
+    color: '#666',
+    fontWeight: '600',
+    marginBottom: 2,
   },
   locationText: {
-    fontSize: 16,
+    fontSize: 14,
     color: '#333',
-    marginBottom: 12,
+    lineHeight: 20,
   },
   tripStats: {
     flexDirection: 'row',
