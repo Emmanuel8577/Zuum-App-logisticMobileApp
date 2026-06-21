@@ -50,9 +50,8 @@ export interface Driver {
   id: string;
   full_name: string;
   rating: number;
-  avatar_url: string;
   vehicle_type: string;
-  vehicle_plate: string;
+  license_plate: string;
   is_available: boolean;
   current_latitude: number;
   current_longitude: number;
@@ -70,7 +69,6 @@ export const BookingService = {
         throw new Error('User ID is required');
       }
 
-      // Create booking payload with real data
       const bookingPayload: any = {
         user_id: userId,
         driver_id: bookingData.driverId,
@@ -89,7 +87,6 @@ export const BookingService = {
         payment_status: bookingData.paymentMethod === 'cash' ? 'pending' : 'pending',
       };
 
-      // Only include card_id for card payments
       if (bookingData.paymentMethod === 'card' && bookingData.cardId) {
         bookingPayload.card_id = bookingData.cardId;
       }
@@ -101,7 +98,7 @@ export const BookingService = {
         .insert([bookingPayload])
         .select(`
           *,
-          driver:drivers(id, full_name, avatar_url, vehicle_plate, rating, vehicle_type)
+          driver:drivers(id, full_name, license_plate, rating, vehicle_type)
         `)
         .single();
 
@@ -141,18 +138,17 @@ export const BookingService = {
         return { data: null, error };
       }
 
-      // Transform to match frontend interface
       const transformedDrivers = data?.map(driver => ({
         id: driver.id,
         name: driver.full_name,
         rating: driver.rating,
-        avatar: driver.avatar_url,
+        avatar: '', // Empty since avatar_url doesn't exist
         vehicleType: driver.vehicle_type,
         estimatedArrival: '5 min',
         distance: '1.2 km away',
         price: '₦2,500',
         totalRides: driver.total_rides || 0,
-        vehiclePlate: driver.vehicle_plate,
+        vehiclePlate: driver.license_plate,
         is_available: driver.is_available,
         current_latitude: driver.current_latitude,
         current_longitude: driver.current_longitude
@@ -171,7 +167,7 @@ export const BookingService = {
         .from('bookings')
         .select(`
           *,
-          driver:drivers(id, full_name, avatar_url, vehicle_plate, rating)
+          driver:drivers(id, full_name, license_plate, rating)
         `)
         .eq('user_id', userId)
         .order('created_at', { ascending: false });
@@ -194,7 +190,7 @@ export const BookingService = {
         .from('bookings')
         .select(`
           *,
-          driver:drivers(id, full_name, avatar_url, vehicle_plate, rating, phone)
+          driver:drivers(id, full_name, license_plate, rating, phone)
         `)
         .eq('id', bookingId)
         .single();

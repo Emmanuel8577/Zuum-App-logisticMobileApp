@@ -4,14 +4,26 @@
     "slug": "ZuumApp",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/images/Logo.jpg",
+    "icon": "./assets/images/Logo.png",
     "scheme": "zuumapp",
     "userInterfaceStyle": "automatic",
-    "newArchEnabled": true,
+    "newArchEnabled": false,
+
+    "extra": {
+      "router": {
+        "origin": false
+      },
+      "eas": {
+        "projectId": "8f405166-0804-4f56-a079-c4d71f8045ac"
+      }
+    },
+
     "ios": {
       "supportsTablet": true,
+      "bundleIdentifier": "com.zuumapp.mobile",
       "config": {
-        "googleMapsApiKey": "AIzaSyCBQe73tO7YcB7y946XYTImruu9WyHQaM4"
+        "googleMapsApiKey": "AIzaSyCBQe73tO7YcB7y946XYTImruu9WyHQaM4",
+        "usesNonExemptEncryption": false
       },
       "infoPlist": {
         "NSLocationWhenInUseUsageDescription": "This app uses your location to show your position on the map and find nearby bus stops.",
@@ -21,57 +33,62 @@
         "NSPhotoLibraryUsageDescription": "This app requires photo library access for profile pictures and document uploads.",
         "CFBundleURLTypes": [
           {
-            "CFBundleURLSchemes": [
-              "zuumapp"
-            ]
+            "CFBundleURLSchemes": ["zuumapp"]
           }
+        ],
+        "LSApplicationQueriesSchemes": [
+          "googlechromes",
+          "googlechrome",
+          "https"
         ]
       },
-      "bundleIdentifier": "com.zuumapp.mobile"
+      "associatedDomains": ["applinks:zuumapp.com"]
     },
+
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
-        "foregroundImage": "./assets/images/Logo.jpg"
+        "backgroundColor": "#ffffff",
+        "foregroundImage": "./assets/images/Logo.png"
       },
       "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false,
+      "package": "com.zuumapp.mobile",
       "config": {
         "googleMaps": {
           "apiKey": "AIzaSyCBQe73tO7YcB7y946XYTImruu9WyHQaM4"
         }
       },
       "permissions": [
-        "ACCESS_COARSE_LOCATION",
-        "ACCESS_FINE_LOCATION",
-        "ACCESS_BACKGROUND_LOCATION",
-        "FOREGROUND_SERVICE",
-        "CAMERA",
-        "READ_EXTERNAL_STORAGE",
-        "WRITE_EXTERNAL_STORAGE"
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.ACCESS_BACKGROUND_LOCATION",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_LOCATION",
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.INTERNET",
+        "android.permission.ACCESS_NETWORK_STATE"
       ],
-      "package": "com.zuumapp.mobile",
       "intentFilters": [
         {
           "action": "VIEW",
           "data": [
             {
-              "scheme": "zuumapp",
-              "host": "auth",
-              "pathPrefix": "/callback"
+              "scheme": "zuumapp"
             }
           ],
-          "category": [
-            "BROWSABLE",
-            "DEFAULT"
-          ]
+          "category": ["BROWSABLE", "DEFAULT"]
         }
       ]
     },
+
     "web": {
       "output": "static",
       "favicon": "./assets/images/favicon.png"
     },
+
     "plugins": [
       "expo-router",
       [
@@ -84,6 +101,12 @@
           "dark": {
             "backgroundColor": "#000000"
           }
+        }
+      ],
+      [
+        "@react-native-google-signin/google-signin",
+        {
+          "iosUrlScheme": "com.googleusercontent.apps.1079724694883-bkr4vc2e68bv53hq7k3svok6g3i4cg2l"
         }
       ],
       "expo-secure-store",
@@ -111,20 +134,18 @@
       ],
       "expo-web-browser"
     ],
+
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
     },
-    "extra": {
-      "eas": {
-        "projectId": "your-eas-project-id-here"
-      }
-    },
+
     "runtimeVersion": {
       "policy": "sdkVersion"
     },
+
     "updates": {
-      "url": "https://u.expo.dev/your-project-id-here"
+      "url": "https://u.expo.dev/8f405166-0804-4f56-a079-c4d71f8045ac"
     }
   }
 }

@@ -167,10 +167,10 @@ const BookingsScreen: React.FC = () => {
         
         if (driverIds.length > 0) {
           try {
-            // Try different table/column names based on common patterns
+            // FIXED: Use license_plate instead of vehicle_plate
             const { data: driversData, error: driversError } = await supabase
               .from('drivers')
-              .select('id, name, phone, vehicle_plate, rating')
+              .select('id, name, phone, license_plate, rating')
               .in('id', driverIds);
 
             if (!driversError && driversData) {
@@ -190,7 +190,8 @@ const BookingsScreen: React.FC = () => {
                     // Add driver info to booking
                     booking.driver_name = driver.name || booking.driver_name;
                     booking.driver_phone = driver.phone || booking.driver_phone;
-                    booking.driver_vehicle_plate = driver.vehicle_plate || booking.driver_vehicle_plate;
+                    // FIXED: Use license_plate instead of vehicle_plate
+                    booking.driver_vehicle_plate = driver.license_plate || booking.driver_vehicle_plate;
                     booking.driver_rating = driver.rating || booking.driver_rating;
                   }
                 }

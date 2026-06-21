@@ -1,33 +1,56 @@
+// utils/auth.ts
+import { makeRedirectUri } from 'expo-auth-session';
+import * as WebBrowser from 'expo-web-browser';
+import { supabase } from '../utils/supabase';
+
+WebBrowser.maybeCompleteAuthSession();
+
+
+
 export interface User {
   id: string;
   email: string;
-  full_name?: string;
+  full_name: string;
+  user_type: 'passenger' | 'driver';
   phone?: string;
   avatar_url?: string;
-  bio?: string;
-  created_at: string;
+  created_at?: string;
+  updated_at?: string;
 }
 
-export interface Driver {
-  id: string;
-  user_id: string;
-  vehicle_make: string;
-  vehicle_model: string;
-  license_plate: string;
-  is_online: boolean;
-  current_location?: {
-    latitude: number;
-    longitude: number;
-  };
-  rating: number;
-  created_at: string;
-}
+export const googleAuth = {
+  // Get correct redirect URI
+  getRedirectUri: () => {
+    return makeRedirectUri({
+      scheme: 'zuumapp',  // ← CHANGE THIS from 'zuumrevamp' to 'zuumapp'
+      path: 'auth/callback',
+    });
+  },
 
-export interface AuthContextType {
-  user: User | null;
-  loading: boolean;
-  signIn: (email: string, password: string) => Promise<{ error: any }>;
-  signUp: (email: string, password: string, fullName: string) => Promise<{ error: any }>;
-  signOut: () => Promise<void>;
-  updateProfile: (updates: Partial<User>) => Promise<{ error: any }>;
-}
+  // Sign in with Google using Supabase OAuth
+  signInWithGoogle: async () => {
+    const redirectUri = googleAuth.getRedirectUri();
+    
+    console.log('🔄 OAuth Redirect URI:', redirectUri);
+    
+    const { data, error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: {
+        redirectTo: redirectUri,
+        queryParams: {
+          access_type: 'offline',
+          prompt: 'consent',
+        },
+        skipBrowserRedirect: false, // Ensure browser opens
+      },
+    });
+
+    if (error) {
+      console.error('❌ Google OAuth error:', error);
+      throw error;
+    }
+
+    console.log('✅ OAuth URL generated:', data?.url);
+    return data;
+  },
+};

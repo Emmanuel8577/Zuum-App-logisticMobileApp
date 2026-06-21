@@ -38,9 +38,8 @@ interface Driver {
   id: string;
   full_name: string;
   rating: number;
-  avatar_url: string;
   vehicle_type: string;
-  vehicle_plate: string;
+  license_plate: string;
   is_available: boolean;
   current_latitude: number;
   current_longitude: number;
@@ -68,13 +67,11 @@ const BookingConfirmationScreen: React.FC = () => {
 
   const { user, authUser, getCards } = useAuth();
 
-  // Parse real data from params
   const pickupLocation = params.pickupLocation ? JSON.parse(params.pickupLocation as string) : null;
   const dropoffLocation = params.dropoffLocation ? JSON.parse(params.dropoffLocation as string) : null;
   const selectedVehicle = params.selectedVehicle ? JSON.parse(params.selectedVehicle as string) : null;
   const selectedDriver = params.selectedDriver ? JSON.parse(params.selectedDriver as string) : null;
 
-  // Load user's real saved cards
   useEffect(() => {
     loadSavedCards();
   }, []);
@@ -104,7 +101,6 @@ const BookingConfirmationScreen: React.FC = () => {
     }
   };
 
-  // Validate required real data
   if (!pickupLocation || !dropoffLocation || !selectedVehicle || !selectedDriver) {
     return (
       <SafeAreaView style={styles.container}>
@@ -118,7 +114,6 @@ const BookingConfirmationScreen: React.FC = () => {
     );
   }
 
-  // Create route coordinates for the polyline
   const routeCoordinates = [
     pickupLocation.coordinate,
     dropoffLocation.coordinate,
@@ -154,10 +149,8 @@ const BookingConfirmationScreen: React.FC = () => {
         return;
       }
 
-      // Parse real price from driver data
       let estimatedPrice;
       try {
-        // This would come from your real pricing calculation
         estimatedPrice = parseInt(selectedVehicle.price.replace('₦', '').replace(',', '')) || 2500;
       } catch (priceError) {
         console.error('Price parsing error:', priceError);
@@ -208,7 +201,6 @@ const BookingConfirmationScreen: React.FC = () => {
       if (booking) {
         console.log('Real booking created successfully:', booking);
         
-        // Success message based on payment method
         Alert.alert(
           'Booking Confirmed!', 
           `Your ${selectedVehicle.name} is on the way. ${paymentMethod === 'cash' ? 'Please have cash ready for the driver.' : 'Payment processed successfully.'}`,
@@ -246,14 +238,12 @@ const BookingConfirmationScreen: React.FC = () => {
 
   const processPayment = async () => {
     try {
-      // For cash payments, proceed directly to booking
       if (paymentMethod === 'cash') {
         setShowPaymentModal(false);
         await handleConfirmBooking();
         return;
       }
 
-      // For card payments, validate selection
       if (paymentMethod === 'card' && !selectedCard) {
         Alert.alert('Select Card', 'Please select a card to continue with card payment.');
         return;
@@ -287,7 +277,18 @@ const BookingConfirmationScreen: React.FC = () => {
   };
 
   const handleMessageDriver = () => {
-    router.push('/chat/chatScreen');
+    router.push({
+      pathname: '/chat/chatScreen',
+      params: {
+        driverId: selectedDriver.id,
+        driverName: selectedDriver.full_name,
+      },
+    });
+  };
+
+  const getDriverAvatarUrl = (driverName: string) => {
+    const encodedName = encodeURIComponent(driverName);
+    return `https://ui-avatars.com/api/?name=${encodedName}&background=0282F8&color=fff&size=150`;
   };
 
   const renderPaymentMethod = () => {
@@ -391,7 +392,6 @@ const BookingConfirmationScreen: React.FC = () => {
     <SafeAreaView style={styles.container}>
       <StatusBar barStyle="dark-content" backgroundColor="white" />
 
-      {/* Header */}
       <View style={styles.header}>
         <TouchableOpacity 
           style={styles.backButton}
@@ -403,7 +403,6 @@ const BookingConfirmationScreen: React.FC = () => {
         <View style={styles.headerPlaceholder} />
       </View>
 
-      {/* Map Background */}
       <View style={styles.mapContainer}>
         <MapView
           ref={mapRef}
@@ -429,14 +428,15 @@ const BookingConfirmationScreen: React.FC = () => {
         </MapView>
       </View>
 
-      {/* Booking Details Panel */}
       <View style={styles.bookingPanel}>
         <ScrollView showsVerticalScrollIndicator={false}>
-          {/* Driver Information */}
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>Driver Information</Text>
             <View style={styles.driverCard}>
-              <Image source={{ uri: selectedDriver.avatar_url }} style={styles.driverAvatar} />
+              <Image 
+                source={{ uri: getDriverAvatarUrl(selectedDriver.full_name) }} 
+                style={styles.driverAvatar} 
+              />
               <View style={styles.driverInfo}>
                 <Text style={styles.driverName}>{selectedDriver.full_name}</Text>
                 <View style={styles.ratingContainer}>
@@ -445,7 +445,7 @@ const BookingConfirmationScreen: React.FC = () => {
                   <Text style={styles.totalRides}>({selectedDriver.total_rides} rides)</Text>
                 </View>
                 <Text style={styles.vehicleInfo}>
-                  {selectedDriver.vehicle_plate} • {selectedDriver.vehicle_type}
+                  {selectedDriver.license_plate} • {selectedDriver.vehicle_type}
                 </Text>
               </View>
               <View style={styles.driverActions}>
@@ -459,7 +459,6 @@ const BookingConfirmationScreen: React.FC = () => {
             </View>
           </View>
 
-          {/* Trip Details */}
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>Trip Details</Text>
             <View style={styles.tripDetails}>
@@ -484,7 +483,6 @@ const BookingConfirmationScreen: React.FC = () => {
             </View>
           </View>
 
-          {/* Fare Breakdown */}
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>Fare Breakdown</Text>
             <View style={styles.fareDetails}>
@@ -500,14 +498,12 @@ const BookingConfirmationScreen: React.FC = () => {
             </View>
           </View>
 
-          {/* Payment Method */}
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>Payment Method</Text>
             {renderPaymentMethod()}
           </View>
         </ScrollView>
 
-        {/* Action Buttons */}
         <View style={styles.actionContainer}>
           <TouchableOpacity style={styles.cancelButton} onPress={handleCancel}>
             <Text style={styles.cancelButtonText}>Cancel</Text>
@@ -529,7 +525,6 @@ const BookingConfirmationScreen: React.FC = () => {
         </View>
       </View>
 
-      {/* Payment Modal */}
       <Modal visible={showPaymentModal} transparent animationType="slide">
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
@@ -541,7 +536,6 @@ const BookingConfirmationScreen: React.FC = () => {
             </View>
 
             <ScrollView style={styles.paymentMethods}>
-              {/* Cash Option */}
               <Text style={styles.paymentSectionTitle}>Recommended</Text>
               <TouchableOpacity 
                 style={[styles.paymentOption, paymentMethod === 'cash' && styles.paymentOptionSelected]} 
@@ -560,7 +554,6 @@ const BookingConfirmationScreen: React.FC = () => {
                 {paymentMethod === 'cash' && <Ionicons name="checkmark-circle" size={24} color="#0282F8" />}
               </TouchableOpacity>
 
-              {/* OPay Option */}
               <Text style={styles.paymentSectionTitle}>Digital Wallets</Text>
               <TouchableOpacity 
                 style={[styles.paymentOption, paymentMethod === 'opay' && styles.paymentOptionSelected]} 
@@ -581,7 +574,6 @@ const BookingConfirmationScreen: React.FC = () => {
                 {paymentMethod === 'opay' && <Ionicons name="checkmark-circle" size={24} color="#0282F8" />}
               </TouchableOpacity>
 
-              {/* Saved Cards Section */}
               {savedCards.length > 0 && (
                 <>
                   <Text style={styles.paymentSectionTitle}>Saved Cards</Text>
@@ -621,7 +613,6 @@ const BookingConfirmationScreen: React.FC = () => {
                 </>
               )}
 
-              {/* Add New Card Option */}
               <TouchableOpacity 
                 style={styles.addCardOption}
                 onPress={() => {

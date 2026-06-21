@@ -779,7 +779,7 @@ const styles = StyleSheet.create({
   },
   confirmButton: {
     position: 'absolute',
-    bottom: 30,
+    bottom: 68,
     left: 20,
     right: 20,
     backgroundColor: '#0282F8',

@@ -1,118 +1,82 @@
-// app/callback.tsx
-import { useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
-import { useAuth } from '../contexts/AuthContext';
+// app/auth/callback.tsx
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { useEffect, useState } from "react";
+import { ActivityIndicator, Text, View } from "react-native";
+import { supabase } from "../utils/supabase";
 
-export default function Callback() {
+export default function AuthCallback() {
   const router = useRouter();
-  const { user, loading, authUser, session } = useAuth();
-  const [status, setStatus] = useState('Processing authentication...');
+  const params = useLocalSearchParams();
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    console.log('🔄 Callback screen - Auth state:', { 
-      user: user?.email, 
-      authUser: authUser?.email,
-      session: session?.user?.email,
-      loading 
-    });
-
-    const processAuth = async () => {
+    const handleAuthCallback = async () => {
       try {
-        // Case 1: Already have user data (fast path)
-        if (user && !loading) {
-          console.log('✅ User authenticated, navigating to home');
-          setStatus('Redirecting to home...');
-          router.replace('/(tabs)');
-          return;
-        }
+        // 1. Small delay to allow the deep link listener (above) to process
+        await new Promise((resolve) => setTimeout(resolve, 1500));
 
-        // Case 2: Have auth user but profile not loaded yet
-        if (authUser && !loading) {
-          console.log('✅ Auth user found, waiting for profile...');
-          setStatus('Loading profile...');
-          // Wait a bit more for profile to load
-          await new Promise(resolve => setTimeout(resolve, 2000));
-          
-          if (user) {
-            router.replace('/(tabs)');
-            return;
+        // 2. Try to get session
+        const {
+          data: { session },
+          error: sessionError,
+        } = await supabase.auth.getSession();
+
+        if (session) {
+          router.replace("/(tabs)/home");
+        } else {
+          // 3. If still no session, wait for one more check
+          const { data } = await supabase.auth.refreshSession();
+          if (data.session) {
+            router.replace("/(tabs)/home");
+          } else {
+            throw new Error("No session created");
           }
         }
-
-        // Case 3: No user data yet, wait for auth state
-        if (loading) {
-          console.log('⏳ Auth still loading, waiting...');
-          setStatus('Loading authentication...');
-          return;
-        }
-
-        // Case 4: Not loading but no user data (timeout handling)
-        if (!loading && !user && !authUser) {
-          console.log('🔍 No user data, checking again...');
-          setStatus('Finalizing sign in...');
-          
-          // Final check after a delay
-          await new Promise(resolve => setTimeout(resolve, 3000));
-          
-          if (!user && !authUser) {
-            console.log('❌ No authentication found, redirecting to sign in');
-            router.replace('/Auth/signInScreen');
-            return;
-          }
-        }
-
-      } catch (error) {
-        console.error('💥 Error in auth callback:', error);
-        setStatus('Error occurred, redirecting...');
-        setTimeout(() => {
-          router.replace('/Auth/signInScreen');
-        }, 2000);
+      } catch (err) {
+        console.error(err);
+        router.replace("/Auth/signInScreen");
       }
     };
 
-    processAuth();
-  }, [user, authUser, loading, session, router]);
+    handleAuthCallback();
+  }, [params, router]);
 
-  // Safety timeout - if stuck for too long, redirect to auth
-  useEffect(() => {
-    const safetyTimeout = setTimeout(() => {
-      console.log('⏰ Safety timeout reached, redirecting to auth');
-      router.replace('/Auth/signInScreen');
-    }, 15000); // 15 seconds max
-
-    return () => clearTimeout(safetyTimeout);
-  }, [router]);
+  if (error) {
+    return (
+      <View
+        style={{
+          flex: 1,
+          justifyContent: "center",
+          alignItems: "center",
+          padding: 20,
+        }}
+      >
+        <Text
+          style={{
+            color: "red",
+            fontSize: 16,
+            textAlign: "center",
+            marginBottom: 20,
+          }}
+        >
+          Error: {error}
+        </Text>
+        <Text style={{ color: "#666", textAlign: "center" }}>
+          Redirecting to sign in...
+        </Text>
+      </View>
+    );
+  }
 
   return (
-    <View style={styles.container}>
+    <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
       <ActivityIndicator size="large" color="#0282F8" />
-      <Text style={styles.statusText}>{status}</Text>
-      <Text style={styles.debugText}>
-        {loading ? 'Loading...' : user ? `User: ${user.email}` : 'No user data'}
+      <Text style={{ marginTop: 20, fontSize: 16, color: "#333" }}>
+        Completing authentication...
+      </Text>
+      <Text style={{ marginTop: 10, fontSize: 14, color: "#666" }}>
+        This may take a moment
       </Text>
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 20,
-    backgroundColor: '#fff',
-  },
-  statusText: {
-    marginTop: 16,
-    fontSize: 16,
-    textAlign: 'center',
-    color: '#333',
-  },
-  debugText: {
-    marginTop: 8,
-    fontSize: 12,
-    textAlign: 'center',
-    color: '#666',
-  },
-});

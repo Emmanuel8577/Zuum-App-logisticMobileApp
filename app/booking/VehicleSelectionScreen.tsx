@@ -113,11 +113,12 @@ const vehicleTypes: VehicleType[] = [
 const VehicleSelectionScreen: React.FC = () => {
   const params = useLocalSearchParams();
   const mapRef = useRef<MapView>(null);
-  const [isExpanded, setIsExpanded] = useState(false);
+  const [isPanelExpanded, setIsPanelExpanded] = useState(false);
   const [selectedVehicle, setSelectedVehicle] = useState<VehicleType | null>(null);
   const [routeCoordinates, setRouteCoordinates] = useState<Coordinate[]>([]);
   const [isLoadingRoute, setIsLoadingRoute] = useState<boolean>(false);
   const slideAnim = useRef(new Animated.Value(0)).current;
+  const vehicleListRef = useRef<ScrollView>(null);
   
   const enhancedDirectionsService = EnhancedDirectionsService.getInstance();
 
@@ -125,6 +126,7 @@ const VehicleSelectionScreen: React.FC = () => {
   const pickupLocation = JSON.parse(params.pickupLocation as string);
   const dropoffLocation = JSON.parse(params.dropoffLocation as string);
 
+  // Initialize with default selected vehicle
   useEffect(() => {
     const defaultSelected = vehicleTypes.find(vehicle => vehicle.selected);
     if (defaultSelected) {
@@ -132,6 +134,7 @@ const VehicleSelectionScreen: React.FC = () => {
     }
   }, []);
 
+  // Calculate route
   useEffect(() => {
     const calculateRoute = async () => {
       setIsLoadingRoute(true);
@@ -163,13 +166,25 @@ const VehicleSelectionScreen: React.FC = () => {
     calculateRoute();
   }, [pickupLocation.coordinate, dropoffLocation.coordinate]);
 
+  // Panel animation
   useEffect(() => {
     Animated.timing(slideAnim, {
-      toValue: isExpanded ? 1 : 0,
+      toValue: isPanelExpanded ? 1 : 0,
       duration: 300,
       useNativeDriver: false,
     }).start();
-  }, [isExpanded]);
+    
+    // Scroll to selected vehicle when expanded
+    if (isPanelExpanded && selectedVehicle && vehicleListRef.current) {
+      const index = vehicleTypes.findIndex(v => v.id === selectedVehicle.id);
+      setTimeout(() => {
+        vehicleListRef.current?.scrollTo({
+          y: index * 120,
+          animated: true,
+        });
+      }, 350);
+    }
+  }, [isPanelExpanded]);
 
   const getMapRegion = () => {
     const minLat = Math.min(pickupLocation.coordinate.latitude, dropoffLocation.coordinate.latitude);
@@ -190,8 +205,9 @@ const VehicleSelectionScreen: React.FC = () => {
 
   const handleVehicleSelect = (vehicle: VehicleType) => {
     setSelectedVehicle(vehicle);
-    if (isExpanded) {
-      setIsExpanded(false);
+    // Auto-collapse panel after selection for better focus
+    if (isPanelExpanded) {
+      setIsPanelExpanded(false);
     }
   };
 
@@ -211,19 +227,22 @@ const VehicleSelectionScreen: React.FC = () => {
     });
   };
 
+  // Panel height: Show more vehicles initially
   const panelHeight = slideAnim.interpolate({
     inputRange: [0, 1],
-    outputRange: ['35%', '65%'],
+    outputRange: ['50%', '85%'], // Increased initial height to show 2-3 vehicles
   });
 
-  const renderVehicleItem = (vehicle: VehicleType) => (
+  const renderVehicleItem = (vehicle: VehicleType, index: number) => (
     <TouchableOpacity
       key={vehicle.id}
       style={[
         styles.vehicleItem,
         selectedVehicle?.id === vehicle.id && styles.selectedVehicleItem,
+        index === vehicleTypes.length - 1 && styles.lastVehicleItem,
       ]}
       onPress={() => handleVehicleSelect(vehicle)}
+      activeOpacity={0.7}
     >
       <View style={styles.vehicleIcon}>
         <Text style={styles.vehicleEmoji}>{vehicle.icon}</Text>
@@ -235,8 +254,8 @@ const VehicleSelectionScreen: React.FC = () => {
         </View>
         <Text style={styles.vehicleDescription}>{vehicle.description}</Text>
         <View style={styles.featuresContainer}>
-          {vehicle.features.map((feature, index) => (
-            <View key={index} style={styles.featureTag}>
+          {vehicle.features.map((feature, idx) => (
+            <View key={idx} style={styles.featureTag}>
               <Text style={styles.featureText}>{feature}</Text>
             </View>
           ))}
@@ -315,52 +334,79 @@ const VehicleSelectionScreen: React.FC = () => {
 
       {/* Vehicle Selection Panel */}
       <Animated.View style={[styles.vehiclePanel, { height: panelHeight }]}>
-        {/* Panel Header */}
-        <View style={styles.panelHeader}>
+        {/* Panel Header with Clear Instructions */}
+        <TouchableOpacity
+          style={styles.panelHeader}
+          onPress={() => setIsPanelExpanded(!isPanelExpanded)}
+          activeOpacity={0.8}
+        >
           <View style={styles.panelHandle} />
-          <TouchableOpacity
-            style={styles.expandButton}
-            onPress={() => setIsExpanded(!isExpanded)}
-          >
-            <Text style={styles.expandButtonText}>
-              {selectedVehicle?.name || 'Select Vehicle'}
-            </Text>
-            <Ionicons
-              name={isExpanded ? "chevron-down" : "chevron-up"}
-              size={20}
-              color="#666"
-            />
-          </TouchableOpacity>
-        </View>
+          <View style={styles.expandButton}>
+            <View style={styles.expandButtonContent}>
+              <View>
+                <Text style={styles.selectedVehicleTitle}>
+                  {selectedVehicle?.name || 'Select a vehicle'}
+                </Text>
+                <Text style={styles.expandHintText}>
+                  {isPanelExpanded ? 'Tap to see less options' : 'Tap or swipe up to see all options'}
+                </Text>
+              </View>
+              <Ionicons
+                name={isPanelExpanded ? "chevron-down" : "chevron-up"}
+                size={24}
+                color="#666"
+              />
+            </View>
+          </View>
+        </TouchableOpacity>
 
-        {/* Vehicle List */}
+        {/* Always show vehicle list */}
         <ScrollView
+          ref={vehicleListRef}
           style={styles.vehicleList}
           showsVerticalScrollIndicator={false}
+          contentContainerStyle={styles.vehicleListContent}
+          scrollEnabled={isPanelExpanded}
+          nestedScrollEnabled={true}
         >
-          {!isExpanded && selectedVehicle ? (
-            renderVehicleItem(selectedVehicle)
-          ) : (
-            vehicleTypes.map(renderVehicleItem)
+          <Text style={styles.availableRidesTitle}>
+            Available Rides ({vehicleTypes.length})
+          </Text>
+          
+          {vehicleTypes.map((vehicle, index) => renderVehicleItem(vehicle, index))}
+          
+          {/* Show scroll hint when not expanded */}
+          {!isPanelExpanded && vehicleTypes.length > 2 && (
+            <View style={styles.scrollHintContainer}>
+              <Text style={styles.scrollHintText}>
+                ↑ More options available
+              </Text>
+            </View>
           )}
         </ScrollView>
 
-        {/* Request Button */}
-        <TouchableOpacity 
-          style={[
-            styles.requestButton,
-            !selectedVehicle && styles.requestButtonDisabled
-          ]} 
-          onPress={handleRequest}
-          disabled={!selectedVehicle}
-        >
-          <Text style={styles.requestButtonText}>
-            Request {selectedVehicle?.name}
-          </Text>
-          <Text style={styles.requestButtonSubtext}>
-            {selectedVehicle?.price}
-          </Text>
-        </TouchableOpacity>
+        {/* Request Button - Always visible */}
+        <View style={styles.buttonContainer}>
+          <TouchableOpacity 
+            style={[
+              styles.requestButton,
+              !selectedVehicle && styles.requestButtonDisabled
+            ]} 
+            onPress={handleRequest}
+            disabled={!selectedVehicle}
+            activeOpacity={0.8}
+          >
+            <View style={styles.requestButtonContent}>
+              <Text style={styles.requestButtonText}>
+                Request {selectedVehicle?.name || 'Ride'}
+              </Text>
+              <Text style={styles.requestButtonSubtext}>
+                {selectedVehicle?.price || 'Select vehicle'}
+              </Text>
+            </View>
+            <Ionicons name="car-sport" size={24} color="white" />
+          </TouchableOpacity>
+        </View>
       </Animated.View>
     </SafeAreaView>
   );
@@ -446,38 +492,55 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 24,
     paddingHorizontal: 20,
     paddingTop: 8,
-    paddingBottom: 30,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: -4 },
-    shadowOpacity: 0.1,
-    shadowRadius: 12,
-    elevation: 12,
+    shadowOpacity: 0.15,
+    shadowRadius: 16,
+    elevation: 20,
   },
   panelHeader: {
     alignItems: 'center',
-    marginBottom: 15,
+    paddingBottom: 12,
   },
   panelHandle: {
     width: 40,
     height: 6,
     backgroundColor: '#E0E0E0',
-    borderRadius: 2,
-    marginBottom: 15,
+    borderRadius: 3,
+    marginBottom: 16,
   },
   expandButton: {
+    width: '100%',
+  },
+  expandButtonContent: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    width: '100%',
     paddingVertical: 8,
   },
-  expandButtonText: {
+  selectedVehicleTitle: {
     fontSize: 18,
-    fontWeight: '600',
+    fontWeight: '700',
     color: '#333',
+    marginBottom: 4,
+  },
+  expandHintText: {
+    fontSize: 12,
+    color: '#666',
+    fontWeight: '500',
   },
   vehicleList: {
     flex: 1,
+  },
+  vehicleListContent: {
+    paddingBottom: 100, // Extra space for button
+  },
+  availableRidesTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#333',
+    marginBottom: 16,
+    marginTop: 8,
   },
   vehicleItem: {
     flexDirection: 'row',
@@ -485,13 +548,16 @@ const styles = StyleSheet.create({
     paddingVertical: 16,
     paddingHorizontal: 12,
     borderRadius: 16,
-    marginVertical: 4,
+    marginVertical: 6,
     backgroundColor: '#F8F9FA',
   },
   selectedVehicleItem: {
     backgroundColor: '#E8F4FD',
     borderColor: '#0282F8',
     borderWidth: 2,
+  },
+  lastVehicleItem: {
+    marginBottom: 20,
   },
   vehicleIcon: {
     width: 56,
@@ -568,17 +634,39 @@ const styles = StyleSheet.create({
     color: '#666',
     fontWeight: '500',
   },
+  scrollHintContainer: {
+    alignItems: 'center',
+    paddingVertical: 12,
+    marginTop: 8,
+  },
+  scrollHintText: {
+    fontSize: 12,
+    color: '#666',
+    fontStyle: 'italic',
+  },
+  buttonContainer: {
+    position: 'absolute',
+    bottom: 38,
+    left: 20,
+    right: 20,
+    zIndex: 10,
+  },
   requestButton: {
     backgroundColor: '#0282F8',
     paddingVertical: 18,
+    paddingHorizontal: 24,
     borderRadius: 16,
+    flexDirection: 'row',
     alignItems: 'center',
-    marginTop: 16,
+    justifyContent: 'space-between',
     shadowColor: '#0282F8',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 6,
+    shadowRadius: 12,
+    elevation: 8,
+  },
+  requestButtonContent: {
+    flex: 1,
   },
   requestButtonDisabled: {
     backgroundColor: '#CCCCCC',

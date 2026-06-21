@@ -9,14 +9,12 @@ import {
   Dimensions,
   Image,
   SafeAreaView,
-  ScrollView,
   StatusBar,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from "react-native";
-import { PanGestureHandler, State } from "react-native-gesture-handler";
 import MapView, { Marker, PROVIDER_GOOGLE, Polyline } from "react-native-maps";
 import { useAuth } from '../../contexts/AuthContext';
 
@@ -131,7 +129,6 @@ const HomeScreen: React.FC = () => {
     distance: number;
   } | null>(null);
   const mapRef = useRef<MapView>(null);
-  const [isPanelExpanded, setIsPanelExpanded] = useState(false);
   const [routeCoordinates, setRouteCoordinates] = useState<Coordinate[]>([]);
   const [tripInfo, setTripInfo] = useState<{distance: string; duration: string} | null>(null);
   const [isLoadingRoute, setIsLoadingRoute] = useState<boolean>(false);
@@ -139,10 +136,7 @@ const HomeScreen: React.FC = () => {
   const [mapType, setMapType] = useState<'standard' | 'satellite' | 'hybrid'>('standard');
   const [showSidebar, setShowSidebar] = useState(false);
 
-  const translateY = useRef(new Animated.Value(0)).current;
   const sidebarTranslateX = useRef(new Animated.Value(-width)).current;
-  const minPanelHeight = 120;
-  const maxPanelHeight = height * 0.5;
 
   // Enhanced Maiduguri coordinates with better zoom level
   const MAIDUGURI_COORDS: MapRegion = {
@@ -392,28 +386,6 @@ const HomeScreen: React.FC = () => {
     setMapType(mapTypes[nextIndex]);
   };
 
-  const onGestureEvent = Animated.event(
-    [{ nativeEvent: { translationY: translateY } }],
-    { useNativeDriver: false }
-  );
-
-  const onHandlerStateChange = (event: any) => {
-    if (event.nativeEvent.oldState === State.ACTIVE) {
-      const { translationY } = event.nativeEvent;
-      
-      if (translationY < -50) {
-        setIsPanelExpanded(true);
-      } else if (translationY > 50) {
-        setIsPanelExpanded(false);
-      }
-      Animated.spring(translateY, { toValue: 0, useNativeDriver: false }).start();
-    }
-  };
-
-  const togglePanel = () => {
-    setIsPanelExpanded(!isPanelExpanded);
-  };
-
   const selectNearestBusStop = () => {
     if (nearestBusStop) {
       setDropOffLocation({
@@ -518,7 +490,7 @@ const HomeScreen: React.FC = () => {
           },
         ]}
       >
-        <ScrollView style={styles.sidebarScrollView}>
+        <View style={styles.sidebarScrollView}>
           {/* User Info Section */}
           <View style={styles.userInfoSection}>
             <View style={styles.userAvatarContainer}>
@@ -575,7 +547,7 @@ const HomeScreen: React.FC = () => {
               <Text style={styles.logoutText}>Logout</Text>
             </TouchableOpacity>
           )}
-        </ScrollView>
+        </View>
       </Animated.View>
 
       <View style={styles.mapContainer}>
@@ -658,31 +630,17 @@ const HomeScreen: React.FC = () => {
           )}
         </MapView>
 
-        {/* Profile Picture */}
-        <View style={styles.profileContainer}>
-          <TouchableOpacity style={styles.profilePicture}>
-            {user?.avatar_url ? (
-              <Image 
-                source={{ uri: user.avatar_url }}
-                style={styles.profileImage}
-              />
-            ) : (
-              <FontAwesome5 name="user" size={24} color="#666" />
-            )}
-          </TouchableOpacity>
-          
-          {/* Hamburger Menu Button */}
-          <TouchableOpacity 
-            style={styles.hamburgerMenuButton}
-            onPress={toggleSidebar}
-          >
-            <Ionicons 
-              name={showSidebar ? "close" : "menu"} 
-              size={24} 
-              color="#333" 
-            />
-          </TouchableOpacity>
-        </View>
+        {/* Hamburger Menu Button Only */}
+        <TouchableOpacity 
+          style={styles.hamburgerMenuButton}
+          onPress={toggleSidebar}
+        >
+          <Ionicons 
+            name={showSidebar ? "close" : "menu"} 
+            size={24} 
+            color="#333" 
+          />
+        </TouchableOpacity>
 
         {/* Location Button */}
         <TouchableOpacity 
@@ -718,103 +676,78 @@ const HomeScreen: React.FC = () => {
           </TouchableOpacity>
         )}
 
-        {/* Bottom Panel */}
-        <PanGestureHandler
-          onGestureEvent={onGestureEvent}
-          onHandlerStateChange={onHandlerStateChange}
-        >
-          <Animated.View
-            style={[
-              styles.bottomPanel,
-              { 
-                height: isPanelExpanded ? maxPanelHeight : minPanelHeight,
-                transform: [{ translateY }] 
-              },
-            ]}
-          >
-            <TouchableOpacity onPress={togglePanel} style={styles.handleContainer}>
-              <View style={styles.handle} />
-            </TouchableOpacity>
-
-            <ScrollView
-              showsVerticalScrollIndicator={false}
-              style={styles.expandableContent}
-              contentContainerStyle={styles.expandableContentContainer}
+        {/* Main Card - Extends to screen edges */}
+        <View style={styles.mainCard}>
+          {/* Search Box - Shown when no destination is selected */}
+          {!dropOffLocation ? (
+            <TouchableOpacity 
+              style={styles.searchCard}
+              onPress={handleSelectDropOffLocation}
+              activeOpacity={0.8}
             >
-              {/* Search Box in Panel */}
-              <View style={styles.panelContent}>
-                {!dropOffLocation ? (
-                  <TouchableOpacity 
-                    style={styles.panelSearchBox}
-                    onPress={handleSelectDropOffLocation}
-                    activeOpacity={0.8}
-                  >
-                    <View style={styles.panelSearchIcon}>
-                      <Ionicons name="search" size={22} color="#2196F3" />
-                    </View>
-                    <View style={styles.panelSearchText}>
-                      <Text style={styles.panelSearchPlaceholder}>Where are you going?</Text>
-                      <Text style={styles.panelSearchSubtitle}>Tap to select destination</Text>
-                    </View>
-                    <TouchableOpacity 
-                      style={styles.microphoneButton}
-                      onPress={() => {
-                        // Handle microphone press for voice input
-                        Alert.alert('Voice Input', 'Voice input feature coming soon!');
-                      }}
-                    >
-                      <Ionicons name="mic-outline" size={20} color="#666" />
-                    </TouchableOpacity>
-                  </TouchableOpacity>
-                ) : (
-                  <View style={styles.selectedLocationInfo}>
-                    <View style={styles.locationHeader}>
-                      <Text style={styles.locationHeaderTitle}>Selected Destination</Text>
-                      <TouchableOpacity 
-                        style={styles.changeLocationButton}
-                        onPress={handleSelectDropOffLocation}
-                      >
-                        <Text style={styles.changeLocationText}>Change</Text>
-                      </TouchableOpacity>
-                    </View>
-                    
-                    <View style={styles.locationInfo}>
-                      <View style={styles.locationIconContainer}>
-                        <Ionicons name="location" size={20} color="#2196F3" />
-                      </View>
-                      <View style={styles.locationDetails}>
-                        <Text style={styles.selectedLocationAddress} numberOfLines={2}>
-                          {dropOffLocation.address}
-                        </Text>
-                        {tripInfo && (
-                          <View style={styles.tripInfoContainer}>
-                            <View style={styles.tripInfoItem}>
-                              <Ionicons name="time-outline" size={14} color="#666" />
-                              <Text style={styles.tripInfoText}>{tripInfo.duration}</Text>
-                            </View>
-                            <View style={styles.tripInfoItem}>
-                              <Ionicons name="speedometer-outline" size={14} color="#666" />
-                              <Text style={styles.tripInfoText}>{tripInfo.distance}</Text>
-                            </View>
-                          </View>
-                        )}
-                      </View>
-                    </View>
-
-                    {/* Request Ride Button */}
-                    <TouchableOpacity
-                      style={styles.requestButton}
-                      onPress={handleRequestRide}
-                    >
-                      <Text style={styles.requestButtonText}>Request Ride</Text>
-                      <Ionicons name="car-sport" size={20} color="white" />
-                    </TouchableOpacity>
-                  </View>
-                )}
+              <View style={styles.searchIconContainer}>
+                <Ionicons name="search" size={24} color="#2196F3" />
               </View>
-            </ScrollView>
-          </Animated.View>
-        </PanGestureHandler>
+              <View style={styles.searchTextContainer}>
+                <Text style={styles.searchPlaceholder}>Where are you going?</Text>
+                <Text style={styles.searchSubtitle}>Tap to select destination</Text>
+              </View>
+              <TouchableOpacity 
+                style={styles.microphoneButton}
+                onPress={() => {
+                  Alert.alert('Voice Input', 'Voice input feature coming soon!');
+                }}
+              >
+                <Ionicons name="mic-outline" size={22} color="#666" />
+              </TouchableOpacity>
+            </TouchableOpacity>
+          ) : (
+            /* Destination Card - Shown when destination is selected */
+            <View style={styles.destinationCard}>
+              <View style={styles.destinationHeader}>
+                <Text style={styles.destinationTitle}>Selected Destination</Text>
+                <TouchableOpacity 
+                  style={styles.changeButton}
+                  onPress={handleSelectDropOffLocation}
+                >
+                  <Text style={styles.changeButtonText}>Change</Text>
+                </TouchableOpacity>
+              </View>
+              
+              <View style={styles.locationRow}>
+                <View style={styles.locationIconWrapper}>
+                  <Ionicons name="location" size={22} color="#2196F3" />
+                </View>
+                <View style={styles.locationDetails}>
+                  <Text style={styles.locationAddress} numberOfLines={2}>
+                    {dropOffLocation.address}
+                  </Text>
+                  {tripInfo && (
+                    <View style={styles.tripInfoRow}>
+                      <View style={styles.tripInfoItem}>
+                        <Ionicons name="time-outline" size={16} color="#666" />
+                        <Text style={styles.tripInfoText}>{tripInfo.duration}</Text>
+                      </View>
+                      <View style={styles.tripInfoItem}>
+                        <Ionicons name="speedometer-outline" size={16} color="#666" />
+                        <Text style={styles.tripInfoText}>{tripInfo.distance}</Text>
+                      </View>
+                    </View>
+                  )}
+                </View>
+              </View>
+
+              {/* Request Ride Button - Always Visible */}
+              <TouchableOpacity
+                style={styles.requestRideButton}
+                onPress={handleRequestRide}
+              >
+                <Text style={styles.requestRideButtonText}>Request Ride</Text>
+                <Ionicons name="car-sport" size={22} color="white" />
+              </TouchableOpacity>
+            </View>
+          )}
+        </View>
       </View>
     </SafeAreaView>
   );
@@ -850,38 +783,14 @@ const styles = StyleSheet.create({
     shadowRadius: 3,
     elevation: 5,
   },
-  profileContainer: {
+  hamburgerMenuButton: {
     position: "absolute",
     top: 50,
     left: 20,
     zIndex: 1000,
-    alignItems: 'center',
-  },
-  profilePicture: {
     width: 50,
     height: 50,
     borderRadius: 25,
-    backgroundColor: "white",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.2,
-    shadowRadius: 4,
-    elevation: 5,
-    justifyContent: "center",
-    alignItems: "center",
-    borderWidth: 2,
-    borderColor: "#f0f0f0",
-  },
-  profileImage: {
-    width: 46,
-    height: 46,
-    borderRadius: 23,
-  },
-  hamburgerMenuButton: {
-    marginTop: 10,
-    width: 40,
-    height: 40,
-    borderRadius: 20,
     backgroundColor: "white",
     justifyContent: "center",
     alignItems: "center",
@@ -958,168 +867,159 @@ const styles = StyleSheet.create({
     fontWeight: "600",
     marginLeft: 5,
   },
-  bottomPanel: {
+  // Main Card Styles - Extended to edges
+  mainCard: {
     position: "absolute",
     bottom: 0,
     left: 0,
     right: 0,
+    zIndex: 1000,
+  },
+  searchCard: {
     backgroundColor: "white",
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: -4 },
-    shadowOpacity: 0.2,
-    shadowRadius: 8,
-    elevation: 12,
-    borderTopWidth: 1,
-    borderTopColor: "#f0f0f0",
-  },
-  handle: {
-    width: 40,
-    height: 4,
-    backgroundColor: "#E0E0E0",
-    borderRadius: 2,
-    alignSelf: "center",
-  },
-  handleContainer: {
-    width: "100%",
-    alignItems: "center",
-    paddingVertical: 12,
-    paddingHorizontal: 20,
-  },
-  expandableContent: {
-    flex: 1,
-  },
-  expandableContentContainer: {
-    paddingBottom: 20,
-  },
-  panelContent: {
-    paddingHorizontal: 24,
-  },
-  panelSearchBox: {
-    backgroundColor: "#F8F9FA",
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: 16,
-    paddingVertical: 16,
-    borderRadius: 12,
+    paddingHorizontal: 20,
+    paddingVertical: 22,
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: -4 },
+    shadowOpacity: 0.15,
+    shadowRadius: 12,
+    elevation: 8,
     borderWidth: 1,
-    borderColor: "#E9ECEF",
+    borderColor: "#f0f0f0",
+    borderBottomWidth: 0,
   },
-  panelSearchIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+  searchIconContainer: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     backgroundColor: "#E3F2FD",
     justifyContent: "center",
     alignItems: "center",
-    marginRight: 12,
+    marginRight: 16,
   },
-  panelSearchText: {
+  searchTextContainer: {
     flex: 1,
   },
-  panelSearchPlaceholder: {
-    fontSize: 16,
+  searchPlaceholder: {
+    fontSize: 18,
     color: "#333",
-    fontWeight: "600",
-    marginBottom: 2,
+    fontWeight: "700",
+    marginBottom: 4,
   },
-  panelSearchSubtitle: {
+  searchSubtitle: {
     fontSize: 14,
     color: "#666",
     fontWeight: "400",
   },
   microphoneButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: "#F5F5F5",
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: "#F8F9FA",
     justifyContent: "center",
     alignItems: "center",
     marginLeft: 8,
   },
-  selectedLocationInfo: {
-    marginTop: 8,
+  destinationCard: {
+    backgroundColor: "white",
+    paddingHorizontal: 25,
+    paddingTop: 32,
+    paddingBottom: 75,
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: -4 },
+    shadowOpacity: 0.15,
+    shadowRadius: 12,
+    elevation: 8,
+    borderWidth: 1,
+    borderColor: "#f0f0f0",
+    borderBottomWidth: 0,
+  
   },
-  locationHeader: {
+  destinationHeader: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    marginBottom: 16,
+    marginBottom: 20,
   },
-  locationHeaderTitle: {
-    fontSize: 16,
+  destinationTitle: {
+    fontSize: 17,
     fontWeight: "700",
     color: "#333",
   },
-  changeLocationButton: {
+  changeButton: {
     paddingHorizontal: 16,
     paddingVertical: 8,
-    backgroundColor: "#F5F5F5",
+    backgroundColor: "#F8F9FA",
     borderRadius: 8,
   },
-  changeLocationText: {
+  changeButtonText: {
     fontSize: 14,
     color: "#2196F3",
     fontWeight: "600",
   },
-  locationInfo: {
+  locationRow: {
     flexDirection: "row",
     alignItems: "flex-start",
-    marginBottom: 20,
+    marginBottom: 24,
   },
-  locationIconContainer: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+  locationIconWrapper: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     backgroundColor: "#E3F2FD",
     justifyContent: "center",
     alignItems: "center",
-    marginRight: 12,
+    marginRight: 16,
   },
   locationDetails: {
     flex: 1,
   },
-  selectedLocationAddress: {
-    fontSize: 15,
+  locationAddress: {
+    fontSize: 16,
     color: "#333",
-    lineHeight: 20,
-    marginBottom: 8,
+    lineHeight: 22,
+    marginBottom: 12,
     fontWeight: "500",
   },
-  tripInfoContainer: {
+  tripInfoRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 16,
+    gap: 20,
   },
   tripInfoItem: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
+    gap: 8,
   },
   tripInfoText: {
-    fontSize: 13,
+    fontSize: 14,
     color: "#666",
     fontWeight: "500",
   },
-  requestButton: {
+  requestRideButton: {
     backgroundColor: "#2196F3",
-    paddingVertical: 16,
-    borderRadius: 12,
+    paddingVertical: 20,
+    borderRadius: 14,
     alignItems: "center",
     flexDirection: "row",
     justifyContent: "center",
-    gap: 8,
+    gap: 12,
     shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.2,
+    shadowRadius: 6,
+    elevation: 4,
   },
-  requestButtonText: {
+  requestRideButtonText: {
     color: "white",
-    fontSize: 16,
-    fontWeight: "600",
+    fontSize: 18,
+    fontWeight: "700",
   },
   // Sidebar Styles
   sidebarOverlay: {
@@ -1157,7 +1057,7 @@ const styles = StyleSheet.create({
   userAvatarContainer: {
     alignItems: 'center',
     marginBottom: 16,
-    marginTop:14
+    marginTop: 14
   },
   sidebarAvatar: {
     width: 80,

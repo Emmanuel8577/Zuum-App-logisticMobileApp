@@ -1,13 +1,32 @@
-// app/_layout.tsx - Simplified version
+import * as Linking from 'expo-linking';
 import { Stack } from "expo-router";
 import { StatusBar } from 'expo-status-bar';
-import React from "react";
+import React, { useEffect } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import "react-native-reanimated";
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider } from "../contexts/AuthContext";
+import { supabase } from '../utils/supabase';
 
 export default function RootLayout() {
+  useEffect(() => {
+    const handleDeepLink = async (url: string) => {
+      const { data, error } = await supabase.auth.getSession();
+      // If no session exists yet, refreshing getSession while the URL 
+      // is active helps the library parse the fragment/query params.
+    };
+
+    const subscription = Linking.addEventListener('url', (event) => {
+      handleDeepLink(event.url);
+    });
+
+    Linking.getInitialURL().then((url) => {
+      if (url) handleDeepLink(url);
+    });
+
+    return () => subscription.remove();
+  }, []);
+
   return (
     <SafeAreaProvider>
       <GestureHandlerRootView style={{ flex: 1 }}>
@@ -18,18 +37,9 @@ export default function RootLayout() {
             <Stack.Screen name="callback" />
             <Stack.Screen name="index" />
             <Stack.Screen name="onboarding" />
-            <Stack.Screen name="payment-methods" />
-            <Stack.Screen name="personal-info" />
-            <Stack.Screen name="saved-places" />
             <Stack.Screen name="(tabs)" />
-            <Stack.Screen name="(driver-tabs)" />
             <Stack.Screen name="Auth" />
-            <Stack.Screen name="booking" />
-            <Stack.Screen name="chat/chatScreen" />
-            <Stack.Screen name="driver" />
-            <Stack.Screen name="home/homeScreen" />
-            <Stack.Screen name="services/DropOffLocationScreen" />
-            <Stack.Screen name="services/ManualLocationScreen" />
+            {/* ... other screens */}
           </Stack>
         </AuthProvider>
       </GestureHandlerRootView>
